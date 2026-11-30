@@ -41,17 +41,22 @@ linear http https://mcp.linear.app/mcp
 canva http https://mcp.canva.com/mcp
 "
 
-# 入れるプラグイン。settings.json の enabledPlugins で true のもの。
+# 入れるプラグイン。ユーザー全体で常用するものの一覧で、dotfiles から見える正本はここ。
+# sync-settings.sh は公式以外のプラグインを settings.json に取り込まないので、公式以外もここに書く
+# （このスクリプトは手で走らせるので、複製しただけでは第三者のコードは有効にならない）。
 # マーケットプレイスは「名前 GitHub のリポジトリ」で先に足す。
 # 公式も書いておく（入れたばかりの環境では一覧が空で、update するまで中のプラグインが見つからない）
+# 版は固定しない。公式以外は自動更新が既定で切れているので、上げるときは claude plugin update <プラグイン>。
 MARKETPLACES="
 claude-plugins-official anthropics/claude-plugins-official
 openai-codex openai/codex-plugin-cc
+cursor-plugins cursor/plugins
 "
 PLUGINS="
 claude-security@claude-plugins-official
 gopls-lsp@claude-plugins-official
 codex@openai-codex
+pstack@cursor-plugins
 "
 
 if ! command -v claude >/dev/null 2>&1; then
@@ -140,6 +145,14 @@ while read -r plugin; do
         failed=1
     fi
 done <<< "$PLUGINS"
+
+# 逆向きの確認: 有効なのに上の一覧に無いプラグインを出す（手で入れて、ここに足し忘れたもの）。
+# 終了コードには数えない。常用するなら PLUGINS に足し、要らないなら claude plugin disable する
+claude plugin list --json 2>/dev/null \
+    | jq -r '.[] | select(.scope == "user" and .enabled and (.id | endswith("@builtin") | not)) | .id' 2>/dev/null \
+    | while read -r plugin; do
+        printf '%s\n' "$PLUGINS" | grep -qxF "$plugin" || echo "  一覧外  ${plugin}（有効だが PLUGINS に無い）"
+    done
 
 if [ "$CHECK" -eq 1 ]; then
     [ "$missing" -eq 0 ] && echo "足りないものはありません"

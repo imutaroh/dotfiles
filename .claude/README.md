@@ -40,7 +40,9 @@ Claude Code の動作設定。主な項目は `permissions`（自動許可と拒
 - 設定を変えたら、リポジトリ直下の `./sync-settings.sh` で実環境の内容を取り込んでコミットする
 - `./sync-settings.sh --check` は差分の有無だけを見る（差分があれば終了コード 1）
 - 公開しているので、一部は取り込まず実環境にだけ残す（`autoMode`、auto モードの既定、公式以外のプラグインなど。一覧は `sync-settings.sh` の先頭）。公式以外のプラグインは新しいマシンで入れ直す
-  - pstack（cursor/plugins、MIT）：`claude plugin marketplace add cursor/plugins` → `claude plugin install pstack@cursor-plugins --scope user`。スキルは `/pstack:名前` で呼ぶ。第三者のマーケットプレイスなので自動更新は既定で切れている。`/plugin` の marketplaces から cursor-plugins を選んで有効にするか、`claude plugin update pstack@cursor-plugins` で上げる
+  - 常用するプラグインの一覧（公式以外も含む）は `setup-claude-account.sh` の `MARKETPLACES` と `PLUGINS`。新しいマシンではこれを走らせて入れる。`--check` は足りないものと、有効なのに一覧に無いもの（「一覧外」）を出す。手でプラグインを入れたら、常用するならこの一覧に足す
+  - 版は固定しない。第三者のマーケットプレイスは自動更新が既定で切れているので、上げるときは `claude plugin update <プラグイン>@<マーケットプレイス>`
+  - pstack（cursor/plugins、MIT）：スキルは `/pstack:名前` で呼ぶ。役割ごとのモデルは `.claude/rules/pstack-models.md`
 
 ## hooks/
 
