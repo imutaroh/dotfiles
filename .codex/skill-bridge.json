@@ -85,7 +85,7 @@
     {
       "name": "simple-artifact",
       "source": ".claude/skills/simple-artifact/SKILL.md",
-      "source_sha256": "43745fc3d350fd7491cfe018d5f2a256c70d45efa95e918c28c7b312d15baec1",
+      "source_sha256": "f3a14c009c6ca7439dc445be270dee681af450ce848514a609bf230376773472",
       "description": "Artifact を、文章を抑えて図解を中心にしたシンプルなページとして作るための決まり。claude.ai の Artifact を公開する Claude Code 用スキル。",
       "mode": "deferred",
       "codex_skill": null,

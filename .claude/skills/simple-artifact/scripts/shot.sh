@@ -1,5 +1,6 @@
 #!/bin/bash
-# Artifact や hview 用の HTML を、公開する前にヘッドレスの Chrome で画像にする。
+# Artifact 用の HTML を、公開する前にヘッドレスの Chrome で画像にする。
+# （hview のページは、hview スキルにある render.mjs の手順で撮る）
 # 使い方: shot.sh <ページ.html> [出力先のフォルダ]
 #   PC 幅（1280px）とスマホ幅（400px）を、ライトとダークで撮る。
 #   トグル（details）を全部開いた PC 幅のライトも 1 枚撮る。
