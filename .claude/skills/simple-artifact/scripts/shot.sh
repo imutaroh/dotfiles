@@ -2,8 +2,9 @@
 # Artifact 用の HTML を、公開する前にヘッドレスの Chrome で画像にする。
 # （hview のページは、hview スキルにある render.mjs の手順で撮る）
 # 使い方: shot.sh <ページ.html> [出力先のフォルダ]
-#   PC 幅（1280px）とスマホ幅（400px）を、ライトとダークで撮る。
-#   トグル（details）を全部開いた PC 幅のライトも 1 枚撮る。
+#   PC 幅（1280px）とスマホ幅（400px）で撮る。トグル（details）を全部開いた PC 幅も 1 枚撮る。
+#   Artifact はライトだけで作る決まりなので、見る人の設定がダークでも明るく映ることを確かめるために、
+#   data-theme="dark" を付けて撮る。暗く映ったら、ページにダーク用の定義が残っている。
 # 高さは SHOT_HEIGHT（既定 2400）。ページが長くて切れるときは大きくする。
 set -euo pipefail
 
@@ -49,8 +50,6 @@ shoot() {
   echo "$png"
 }
 
-shoot pc-light 1280 light ""
-shoot pc-dark 1280 dark ""
-shoot sp-light 400 light ""
-shoot sp-dark 400 dark ""
-shoot pc-open 1280 light ' data-shot="open"'
+shoot pc 1280 dark ""
+shoot sp 400 dark ""
+shoot pc-open 1280 dark ' data-shot="open"'
