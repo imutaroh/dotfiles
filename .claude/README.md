@@ -82,6 +82,7 @@ GitHub の操作（`gh pr merge` などや `gh api` の書き込み）に確認�
 | 見せ方の決まり（Artifact と hview のページの作り方） | `simple-artifact` |
 | 作業の確認 | `verify` |
 | 学び方（対話の進め方の決まり） | `deep-read` |
+| 記録（外部サービスと会話履歴から Obsidian の Daily を書く） | `daily` |
 
 公式や配布元から入れ直せるスキルは、ここに複製しない。`skill-creator` は claude.ai が同期する版（`anthropic-skills:skill-creator`）か公式プラグインを使い、Codex は標準で持っている。Hunk のスキルは `hunk skill path` で同梱版を取り出せる。
 
