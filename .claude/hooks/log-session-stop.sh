@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stop の観察ログ。会話は止めない。
+# Stop と Interrupt（2.1.335 以降。ターンが途中で止められたとき）の観察ログ。会話は止めない。
 #
 # settings.json では async: true で登録する。async のフックは decision を
 # 返しても効かず、終了を待たない（https://code.claude.com/docs/en/hooks）。

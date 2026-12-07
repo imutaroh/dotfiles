@@ -33,6 +33,7 @@ macOS 用の個人設定ファイル管理リポジトリ。
   - `claude plugin validate .claude/skills`: スキルの frontmatter。YAML が壊れていると 1 で終わる
   - `(rc=0; for m in .claude/mods/*/; do claude plugin test "$m" && claude plugin validate "$m" || rc=1; done; exit $rc)`: mod のテストとマニフェスト
   - Codex の点検（`python3 setup-codex-skills.py --check`・`bash .codex/scripts/check-parity.sh --quick`）は、Claude Code だけで運用しているあいだは走らせない。ファイルは残してある
+  - 上の確認を `/goal <条件>` の終わりの条件にするとき: judge（条件を満たしたかを毎ターン判定する別のモデル）は会話しか読まず、コマンドもファイルも見ないので、条件は Claude の出力で証明できる形にする（例:「変更後の確認を全部走らせ、各コマンドの終了コード 0 を出力に出す」）
 - `.claude/hooks/block-main-edit.sh` が、git リポジトリの main / master の作業ツリーでの Edit / Write を止める（gitignore されたパスは通す）。`~/.claude/skills` などのリンク先は main なので、そこを直すときも worktree で直す
 - 予定タスクの見直し: 長く回しているセッションでは、区切りで `/tasks` を開く。そのセッションの予定と `/loop` が出る。繰り返しはセッションが動いているあいだ最大 30 日残る。止めたはずのものや、期限の切れたものが残っていたら消す
 - PR は `/ship`（コミット → push → PR → `/code-review` → watch）か `/steward`（開いてある PR の watch だけ）で出してよい。このリポジトリは公開なので、`/ship` は未コミットの変更をコミットしない。worktree（`.claude/worktrees/<名前>`）のブランチで先にコミットしてから `/ship` する。`/ship` の前に上の確認を通す。watch の間はセッションを開いたまま前面に置き、ブランチを切り替えない（Esc・`/clear`・ブランチ切り替えで終わる。止めるときは `/ship stop`）。auto-merge は有効にしない。マージは本人がやる
@@ -41,7 +42,7 @@ macOS 用の個人設定ファイル管理リポジトリ。
 ## 作業ルール
 
 - シンボリックリンクで管理されるファイルは直接編集しない
-- 差分のレビューは REVIEW.md に沿う。Claude Code 2.1.333 以降、ローカルの `/code-review`（`/ship` から呼ぶものも含む）はデフォルトブランチのルートにある REVIEW.md を自動で読む。ブランチ側で REVIEW.md 自体を変えたときだけ、変えた版を先に読み込ませる
+- 差分のレビューは REVIEW.md に沿う。Claude Code 2.1.333 以降、ローカルの `/code-review`（`/ship` から呼ぶものも含む）はデフォルトブランチのルートにある REVIEW.md を自動で読む。2.1.334 以降は、変更したファイルより上のフォルダにある REVIEW.md にも従う。ブランチ側で REVIEW.md 自体を変えたときだけ、変えた版を先に読み込ませる
 - ディレクトリ構造を変更した場合は CLAUDE.md と README.md の整合性を確認・更新する
 - コミット前に機密情報（APIキー、トークン等）が含まれていないか確認する
 - 私的ファイル（`.claude/CLAUDE.md` / `.claude/skills/agile-data-modeling/` / `.claude/skills/ap/` / `iphone/keep.txt`）はどれも Git の追跡から除外していて、このリポジトリの履歴には無い。`~/dotfiles-private` へのシンボリックリンクなので、`git clean -x` で消えたら張り直す。実体はリンク先のリポジトリで追跡している
