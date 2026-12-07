@@ -47,6 +47,7 @@ macOS 用の個人設定ファイル管理リポジトリ。
 - 私的ファイル（`.claude/CLAUDE.md` / `.claude/skills/agile-data-modeling/` / `.claude/skills/ap/` / `iphone/keep.txt`）はどれも Git の追跡から除外していて、このリポジトリの履歴には無い。`~/dotfiles-private` へのシンボリックリンクなので、`git clean -x` で消えたら張り直す。実体はリンク先のリポジトリで追跡している
 - `settings.json` の deny（`rm`・`rmdir`・`git push --force`・`git reset --hard`・`git clean` など）はわざと止めてある。同じ結果になる別のコマンドで回り道しない。消すときは許可してある `trash` を使う
 - 作業に必要な権限やファイル（リポジトリの外、`~/dotfiles-private` の実体など）が足りないときは、止まって本人にそう言う
+- 長いタスクで止まったり遠回りしているときは、途中で自分に課した制約（例：『結果をビット一致に保つ』『このファイルは触らない』）を一覧にし、本人が決めたものと自分で足したものに分けて見直す。自分で足したものを外すときは本人に確認する
 - 認証情報やトークンを含むファイル（`~/.gitconfig.local`、各種の credentials、会社の管理設定）は読まない。中身も出力しない
 
 ## スキル管理ルール
