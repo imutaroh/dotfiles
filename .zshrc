@@ -25,8 +25,6 @@ if (( $+commands[brew] )); then
   done
   unset _brew_prefix _plugin
 fi
-# ターミナル起動時に入力メソッドを英数に切り替え
-(( $+commands[macism] )) && macism com.apple.keylayout.ABC
 
 # ==================================================
 # プロンプト（Starship）

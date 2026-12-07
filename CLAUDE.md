@@ -41,12 +41,13 @@ macOS 用の個人設定ファイル管理リポジトリ。
 ## 作業ルール
 
 - シンボリックリンクで管理されるファイルは直接編集しない
-- 差分のレビューは REVIEW.md に沿う。ローカルの `/code-review` は REVIEW.md を自動では読まないので、`/code-review` や `/ship` の前に REVIEW.md を読み込ませる
+- 差分のレビューは REVIEW.md に沿う。Claude Code 2.1.333 以降、ローカルの `/code-review`（`/ship` から呼ぶものも含む）はデフォルトブランチのルートにある REVIEW.md を自動で読む。ブランチ側で REVIEW.md 自体を変えたときだけ、変えた版を先に読み込ませる
 - ディレクトリ構造を変更した場合は CLAUDE.md と README.md の整合性を確認・更新する
 - コミット前に機密情報（APIキー、トークン等）が含まれていないか確認する
 - 私的ファイル（`.claude/CLAUDE.md` / `.claude/skills/agile-data-modeling/` / `.claude/skills/ap/` / `iphone/keep.txt`）はどれも Git の追跡から除外していて、このリポジトリの履歴には無い。`~/dotfiles-private` へのシンボリックリンクなので、`git clean -x` で消えたら張り直す。実体はリンク先のリポジトリで追跡している
 - `settings.json` の deny（`rm`・`rmdir`・`git push --force`・`git reset --hard`・`git clean` など）はわざと止めてある。同じ結果になる別のコマンドで回り道しない。消すときは許可してある `trash` を使う
 - 作業に必要な権限やファイル（リポジトリの外、`~/dotfiles-private` の実体など）が足りないときは、止まって本人にそう言う
+- 長いタスクで止まったり遠回りしているときは、途中で自分に課した制約（例：『結果をビット一致に保つ』『このファイルは触らない』）を一覧にし、本人が決めたものと自分で足したものに分けて見直す。自分で足したものを外すときは本人に確認する
 - 認証情報やトークンを含むファイル（`~/.gitconfig.local`、各種の credentials、会社の管理設定）は読まない。中身も出力しない
 
 ## スキル管理ルール

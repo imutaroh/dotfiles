@@ -40,6 +40,9 @@ Claude Code の動作設定。主な項目は `permissions`（自動許可と拒
 - 設定を変えたら、リポジトリ直下の `./sync-settings.sh` で実環境の内容を取り込んでコミットする
 - `./sync-settings.sh --check` は差分の有無だけを見る（差分があれば終了コード 1）
 - 公開しているので、一部は取り込まず実環境にだけ残す（`autoMode`、auto モードの既定、公式以外のプラグインなど。一覧は `sync-settings.sh` の先頭）。公式以外のプラグインは新しいマシンで入れ直す
+  - 常用するプラグインの一覧（公式以外も含む）は `setup-claude-account.sh` の `MARKETPLACES` と `PLUGINS`。新しいマシンではこれを走らせて入れる。`--check` は足りないものと、有効なのに一覧に無いもの（「一覧外」）を出す。手でプラグインを入れたら、常用するならこの一覧に足す
+  - 版は固定しない。第三者のマーケットプレイスは自動更新が既定で切れているので、上げるときは `claude plugin update <プラグイン>@<マーケットプレイス>`
+  - pstack（cursor/plugins、MIT）：スキルは `/pstack:名前` で呼ぶ。役割ごとのモデルは `.claude/rules/pstack-models.md`
 - `permissions.deny` の `Read` は、`.env` 系（`.env.example` 以外）、`~/.ssh`、`~/.aws`、`~/.config/gh/hosts.yml`、`~/.dbt/profiles.yml`、会社の `managed-settings.json` を読めなくする。確認は出さず、黙って止まる
 
 ## hooks/
@@ -77,9 +80,11 @@ GitHub の操作（`gh pr merge` などや `gh api` の書き込み）に確認�
 | カテゴリ | スキル |
 |----------|--------|
 | ツール操作（CLI / API の知識） | `herdr-control`, `hview`, `ask-bridge` |
-| 自分の決まりへの入口（正本は Obsidian Vault） | `brand` |
+| 見せ方の決まり（Artifact と hview のページの作り方） | `simple-artifact` |
 | 作業の確認 | `verify` |
 | 学び方（対話の進め方の決まり） | `deep-read` |
+| 記録（外部サービスと会話履歴から Obsidian の Daily を書く） | `daily` |
+| 仕事の進め方（何に答えを出すかを先に決めてから進める） | `issue-first` |
 
 公式や配布元から入れ直せるスキルは、ここに複製しない。`skill-creator` は claude.ai が同期する版（`anthropic-skills:skill-creator`）か公式プラグインを使い、Codex は標準で持っている。Hunk のスキルは `hunk skill path` で同梱版を取り出せる。
 

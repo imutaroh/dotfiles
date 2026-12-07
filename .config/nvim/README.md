@@ -75,7 +75,7 @@ nvim/
 | `dropbar.lua` | パンくずリスト（VSCode breadcrumb 相当） | `<leader>;` ピック |
 | `smear-cursor.lua` | カーソル移動アニメーション | — |
 | `twilight.lua` | カーソル周辺以外をフェードする集中モード | `<leader>uT` |
-| `snacks-image.lua` | snacks.image で画像ファイルと md 内の画像（`![[x.png]]` は `_assets/` から）を表示。要 ImageMagick | — |
+| `snacks-image.lua` | snacks.image（画像ファイルと md 内の画像の表示）を切る。消すだけだと AstroNvim の既定で画像ファイルの表示が残るので明示的に無効にする | — |
 
 ### 編集 / 移動
 

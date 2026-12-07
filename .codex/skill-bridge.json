@@ -29,15 +29,6 @@
       "note": "返事が Herdr 経由で Claude Code のタブに届く前提のスキルなので、Codex 側の入口はまだ作らない。本文を変えたら source_sha256 を更新する。"
     },
     {
-      "name": "brand",
-      "source": ".claude/skills/brand/SKILL.md",
-      "source_sha256": "9ca4e497cd77d60ed13b43e1fef0cb3c10d08a0a9777e84e87eeb6f7ec4f04c4",
-      "description": "いむたろの見た目と読みやすさの決まり（Obsidian Vault の Studio/Brand。色・文字・図の型・たとえの使い方・読むページの中身の書き方）に合わせて、Artifact・hview のページ・スライド・図解を作るスキル。見た目の指定が無いまま Artifact・hview のページ・スライド・図解を作るときは、書き始める前に必ず使う。「/brand」「brand で」「いつもの見た目で」「ブランドに合わせて」「アーティファクト作って」「スライド作って」「図解して」で使用。見た目を別に指定されたときは使わない。",
-      "mode": "wrapper",
-      "codex_skill": "brand",
-      "note": "共通互換規約を介して元スキルを実行時参照する。"
-    },
-    {
       "name": "ctx-agent-history-search",
       "source": ".claude/skills/ctx-agent-history-search/SKILL.md",
       "source_sha256": "d76cd55f506f6d8605f2fed933a16e4ab995b3a4ab8e6d96bfd84d469872b3d6",
@@ -67,7 +58,7 @@
     {
       "name": "hview",
       "source": ".claude/skills/hview/SKILL.md",
-      "source_sha256": "a9a0242723d9b0242be3a25c2b685b0b5890f43c32456bacfc21a71edc9f35e6",
+      "source_sha256": "a3c17b1e06488e4ad679aed3f782373c45795b13e870c031dd783a70d16a7eb2",
       "description": "HTML / Markdown を書いて、Herdr の html-viewer ペイン（hview コマンド）でユーザーに見せるスキル。図・表・比較・設計の説明など、端末の文字より 1 枚のページのほうが分かりやすいものを見せるときに使う。「hview で見せて」「hview で開いて」「HTML で見せて」「ページにして」「図にして見せて」「横に出して」で使用。ビューアはページを画像として映すので、押して開く部品（折りたたみ・タブ・ホバー・リンク）を使わずに書く。claude.ai の Artifact とは別物で、ユーザーが Artifact と言わない限りこちらを使う。",
       "mode": "wrapper",
       "codex_skill": "hview",
@@ -90,6 +81,15 @@
       "mode": "deferred",
       "codex_skill": null,
       "note": "master と対で使う Claude Code 用のスキルなので、Codex 側の入口はまだ作らない。本文を変えたら source_sha256 を更新する。"
+    },
+    {
+      "name": "simple-artifact",
+      "source": ".claude/skills/simple-artifact/SKILL.md",
+      "source_sha256": "7c3ea43c15e1d50b03ce13bb2caab09f86e113e9f026cc0b1c8fb4ec39d32ed0",
+      "description": "Artifact を、文章を抑えて図解を中心にしたシンプルなページとして作るための決まり。claude.ai の Artifact を公開する Claude Code 用スキル。",
+      "mode": "deferred",
+      "codex_skill": null,
+      "note": "Artifact の公開は Claude Code の機能なので、Codex 側の入口はまだ作らない。本文を変えたら source_sha256 を更新する。"
     },
     {
       "name": "verify",

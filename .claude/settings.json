@@ -246,6 +246,7 @@
   "awaySummaryEnabled": false,
   "showClearContextOnPlanAccept": true,
   "tui": "fullscreen",
+  "viewMode": "focus",
   "voice": {
     "enabled": true,
     "mode": "hold"
