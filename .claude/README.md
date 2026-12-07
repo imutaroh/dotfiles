@@ -43,6 +43,7 @@ Claude Code の動作設定。主な項目は `permissions`（自動許可と拒
   - 常用するプラグインの一覧（公式以外も含む）は `setup-claude-account.sh` の `MARKETPLACES` と `PLUGINS`。新しいマシンではこれを走らせて入れる。`--check` は足りないものと、有効なのに一覧に無いもの（「一覧外」）を出す。手でプラグインを入れたら、常用するならこの一覧に足す
   - 版は固定しない。第三者のマーケットプレイスは自動更新が既定で切れているので、上げるときは `claude plugin update <プラグイン>@<マーケットプレイス>`
   - pstack（cursor/plugins、MIT）：スキルは `/pstack:名前` で呼ぶ。役割ごとのモデルは `.claude/rules/pstack-models.md`
+- `permissions.deny` の `Read` は、`.env` 系（`.env.example` 以外）、`~/.ssh`、`~/.aws`、`~/.config/gh/hosts.yml`、`~/.dbt/profiles.yml`、会社の `managed-settings.json` を読めなくする。確認は出さず、黙って止まる
 
 ## hooks/
 
