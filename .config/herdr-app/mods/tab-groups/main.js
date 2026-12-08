@@ -339,7 +339,7 @@ class Bar {
       const visible = members.filter((m) => !hidden(m, g));
       const status = ["done", "working"].find((st) => away.some((m) => m.status === st));
       const chip = h_flex().id(`chip-${g.id}`).h(23).px(8).gap(5).flex_none().items_center().rounded(6)
-        .bg(color + "2e").border(1).border_color(color + "73").text_color(color).text_size(11.5).font_semibold().cursor_pointer()
+        .bg(color).text_color("#15171d").text_size(11.5).font_semibold().cursor_pointer()
         .hover((s) => s.opacity(0.85))
         .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.pressed = { group: g.id }; })
         .on_mouse_up("left", () => {
