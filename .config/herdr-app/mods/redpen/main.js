@@ -126,7 +126,13 @@ export default class Redpen extends View {
     this.overall.on("focus", (_e, cx) => { this.overallFocused = true; cx.notify(); });
     this.overall.on("blur", (_e, cx) => { this.overallFocused = false; cx.notify(); });
     this.overall.on("change", (_e, cx) => { this.persist(); cx.notify(); });
-    this.comment.on("submit", (e, cx) => { if (e.secondary) { this.save(); cx.notify(); } });
+    // ⌘↵ saves. ⇧⌘↵ saves and opens the box on the next block, to comment on several blocks in a row.
+    this.comment.on("submit", (e, cx) => {
+      if (!e.secondary) return;
+      if (e.shift) this.saveAndNext();
+      else this.save();
+      cx.notify();
+    });
     this.overall.on("submit", (e, cx) => { if (e.secondary) this.send(cx); });
     if (checking()) return;
     this.pick();
@@ -338,6 +344,16 @@ export default class Redpen extends View {
     this.handle.focus();
   }
 
+  saveAndNext() {
+    const from = this.rows.findIndex((x) => x.key === this.active);
+    const next = this.rows.findIndex((x, i) => i > from && x.kind === "block");
+    this.commit();
+    this.savedAt = Date.now();
+    if (from < 0 || next < 0) return this.handle.focus();
+    this.edit(next);
+    this.reveal();
+  }
+
   cancel() {
     this.active = null;
     this.handle.focus();
@@ -496,7 +512,7 @@ export default class Redpen extends View {
       .when(this.active === x.key, (el) => el.child(h_flex().w_full().pt(8).pl(120).child(v_flex().flex_1().min_w_0().gap(6)
         .child(this.textarea(t, this.comment, this.commentFocused))
         .child(h_flex().gap(6).justify_end().items_center()
-          .child(div().flex_1().text_size(11).text_color(t.dim).child("⌘↵ save · Esc cancel"))
+          .child(div().flex_1().text_size(11).text_color(t.dim).child("⌘↵ save · ⇧⌘↵ save + next · Esc cancel"))
           .when(this.comments.has(x.key), (el) => el.child(this.button(t, "redpen-remove", "Delete", false, true, (_e, cx) => { this.remove(x.key); cx.notify(); })))
           .child(this.button(t, "redpen-add", "Save", true, true, (_e, cx) => { this.save(); cx.notify(); }))))))
       .when(this.active !== x.key && this.comments.has(x.key), (el) => el.child(div().w_full().pt(8)
@@ -504,7 +520,7 @@ export default class Redpen extends View {
   }
 
   hint() {
-    if (this.active !== null) return "⌘↵ save · Esc cancel";
+    if (this.active !== null) return "⌘↵ save · ⇧⌘↵ save and comment on the next block · Esc cancel";
     if (this.overallFocused) return "⌘↵ send · Esc back to the chat";
     return "j/k move · [ ] reply · g/G first/last · ^D/^U scroll · Enter comment · d delete · a overall · n latest · ⌘↵ send · q close (drafts are kept)";
   }
