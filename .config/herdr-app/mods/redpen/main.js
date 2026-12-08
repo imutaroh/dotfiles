@@ -132,13 +132,14 @@ export default class Redpen extends View {
     // Whatever is typed is the comment of the selected block, saved at once
     this.input.on("change", (_e, cx) => { this.keep(); cx.notify(); });
     // ⌘↵: this comment is done; back to the list with the next block selected, so j/k move again
-    // (Enter or i there writes the next comment). Sending is Ctrl+S, handled in onKey.
+    // (Enter or i there writes the next comment). From the list, ⌘↵ sends everything (keyAction).
     // Plain Enter is a line break.
     // The input cannot be given a new value from inside its own event, so moving on waits for the next tick (todo).
     this.input.on("submit", (e, cx) => {
       if (!e.secondary) return;
       if (e.shift) return; // Shift+⌘↵ belongs to the app (pane.zoom)
       this.todo = "next";
+      this.doneAt = Date.now();
       cx.notify();
     });
     if (checking()) return;
@@ -401,13 +402,6 @@ export default class Redpen extends View {
 
   onKey(e, cx) {
     const k = e.keystroke;
-    // Ctrl+S sends everything, from the list and from the input alike
-    if (k === "ctrl-s") {
-      this.send(cx);
-      cx.stop_propagation();
-      cx.notify();
-      return;
-    }
     if (this.typing) {
       // Other keys are text for the input (⌘↵ arrives as its submit)
       if (k === "escape") { this.keep(true); this.handle.focus(); }
@@ -441,7 +435,9 @@ export default class Redpen extends View {
       case "d": case "x": if (has) this.remove(); return "d";
       case "r": if (!this.loading) this.load(cx); return "r";
       case "n": if (has) this.toLatest(this.latest); return "n";
-      case "shift-s": this.send(cx); return "S";
+      // ⌘↵ with the keyboard on the list (not in the input) sends everything.
+      // The ⌘↵ that just finished a comment must not also send it.
+      case "cmd-enter": if (Date.now() - (this.doneAt ?? 0) > 400) this.send(cx); return "send";
       case "q": case "escape": this.leave(); return "q";
       default: return null;
     }
@@ -510,8 +506,8 @@ export default class Redpen extends View {
   }
 
   hint() {
-    if (this.typing) return "⌘↵ done (back to j/k) · Tab / Shift+Tab write on the next / previous part · Ctrl+S send all · Esc back to the list";
-    return "j/k move · [ ] reply · ^D/^U 5 parts · g/G first/last · Enter or i write · d delete · n latest · Ctrl+S send all · q close (comments are kept)";
+    if (this.typing) return "⌘↵ done (back to j/k) · Tab / Shift+Tab write on the next / previous part · ⌘↵ again sends all · Esc back to the list";
+    return "j/k move · [ ] reply · ^D/^U 5 parts · g/G first/last · Enter or i write · d delete · n latest · ⌘↵ send all · q close (comments are kept)";
   }
 
   render() {
@@ -555,6 +551,6 @@ export default class Redpen extends View {
         .when(Boolean(this.sendError), (el) => el.child(div().text_size(12).text_color(t.blocked).child(this.sendError)))
         .child(h_flex().gap(8).items_center()
           .child(div().flex_1().min_w_0().text_size(11).line_height("15px").text_color(t.dim).child(`${at} / ${blocks} · ${this.hint()}`))
-          .child(this.button(t, "redpen-send", this.sending ? "Sending…" : `Send ${count} Ctrl+S`, true, canSend, (_e, cx) => { this.send(cx); cx.notify(); }))));
+          .child(this.button(t, "redpen-send", this.sending ? "Sending…" : `Send ${count} ⌘↵`, true, canSend, (_e, cx) => { this.send(cx); cx.notify(); }))));
   }
 }
