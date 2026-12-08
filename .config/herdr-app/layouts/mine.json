@@ -244,5 +244,6 @@
   ],
   "link_handlers": [
     "browser-link"
-  ]
+  ],
+  "toast": "toast-quiet"
 }

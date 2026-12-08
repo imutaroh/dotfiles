@@ -31,7 +31,7 @@
 | `keys.json` / `settings.json` | キー割り当てと設定 |
 | `layouts/mine.json` | 付属レイアウト `main` の複製。自作 mod を組み込む |
 
-**`setup.sh` のあと、Cmd+Shift+L でレイアウトを `mine` に切り替える。** 既定の `main` のままだと、`status-keys`、`changes-gh`、`files-img`、`tab-groups`、`agents-groups`、`pane-progress`、`progress-panel` は動かない。
+**`setup.sh` のあと、Cmd+Shift+L でレイアウトを `mine` に切り替える。** 既定の `main` のままだと、`status-keys`、`changes-gh`、`files-img`、`tab-groups`、`agents-groups`、`pane-progress`、`progress-panel`、`toast-quiet` は動かない。
 
 `tab-autoname` は `mine` なら自動で動く。`main` でも動かすには、`main` を表示した状態で次を 1 回だけ実行する（もう一度実行すると止まる）。記録先の `windows.json` は追跡しないので、Mac ごとに必要になる。
 
@@ -52,6 +52,7 @@ herdr-app do mod.open '{"name":"tab-autoname"}'
 | `status-keys` | 付属 `workspace-status` の複製。右パネルの Files / Changes / Issues を Cmd+Shift+E / G / I で開閉する。パネルはターミナルの右に並べて出す（幅は mine.json の weight で、main 3 対 panel 2） |
 | `changes-gh` | 付属 `changes` の複製。差分を GitHub の配色にして長い行を折り返す |
 | `files-img` | 付属 `files` の複製。画像ファイルを画像として表示する |
+| `toast-quiet` | 付属 `toast` の複製。エージェントの完了・入力待ちの通知は Herdr の中に出さない（better-alerts の macOS の通知と二重になり、アプリ内ブラウザも隠れるため）。エラーなどほかの通知は付属と同じに出す |
 
 `redpen` は会話ログの場所を端末のラベルから読む。ラベルは SessionStart フック（`.claude/scripts/hc-label-claude-session.sh`）が入れる。`setup.sh` は `~/.claude/settings.json` が既にあるとコピーしないので、そのときはこのフックを手で登録する。`jq` と `python3` も要る。
 
