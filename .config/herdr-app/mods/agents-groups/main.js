@@ -64,7 +64,7 @@ const sortOf = () => SORTS.find((s) => s.id === shared(SORT_KEY)) ?? SORTS[0];
 
 const GROUPS_KEY = "tab-groups";
 // The same colors as tab-groups.
-const COLORS = { ansi2: "#3fae6a", ansi4: "#5b8def", ansi3: "#e3814f", ansi5: "#8b7cf6", ansi6: "#22a99a", ansi1: "#d9649a" };
+const COLORS = { ansi2: "#9fc08f", ansi4: "#81a2be", ansi3: "#d9a679", ansi5: "#b294bb", ansi6: "#8abeb7", ansi1: "#cf8fa3" };
 const groupOf = (tg, tabId) => tg.groups.find((g) => g.id === tg.tabs[tabId]);
 // The same rule as hidden in tab-groups.
 const tucked = (tab, g) => Boolean(g?.folded) && !tab?.active && tab?.status !== "blocked";

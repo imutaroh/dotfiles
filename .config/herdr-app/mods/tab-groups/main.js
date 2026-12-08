@@ -23,7 +23,8 @@ import { spaces, panes, run, openOverlay, closeOverlay, theme, window, shared, s
 //   Needs input   stays out: the tab shows next to its chip
 const KEY = "tab-groups";
 // The same colors as the shipped spaces mod.
-const COLORS = { ansi2: "#3fae6a", ansi4: "#5b8def", ansi3: "#e3814f", ansi5: "#8b7cf6", ansi6: "#22a99a", ansi1: "#d9649a" };
+// 彩度を落とした 6 色（すりガラス風のレイアウトでも浮かないように。2026-12-09）。agents-groups と同じ値にする
+const COLORS = { ansi2: "#9fc08f", ansi4: "#81a2be", ansi3: "#d9a679", ansi5: "#b294bb", ansi6: "#8abeb7", ansi1: "#cf8fa3" };
 const FIRST_RUN = {
   groups: [
     { id: "doing", name: "Doing", color: "ansi2", folded: false },
@@ -338,7 +339,7 @@ class Bar {
       const visible = members.filter((m) => !hidden(m, g));
       const status = ["done", "working"].find((st) => away.some((m) => m.status === st));
       const chip = h_flex().id(`chip-${g.id}`).h(23).px(8).gap(5).flex_none().items_center().rounded(6)
-        .bg(color).text_color("#ffffff").text_size(11.5).font_semibold().cursor_pointer()
+        .bg(color + "2e").border(1).border_color(color + "73").text_color(color).text_size(11.5).font_semibold().cursor_pointer()
         .hover((s) => s.opacity(0.85))
         .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.pressed = { group: g.id }; })
         .on_mouse_up("left", () => {
