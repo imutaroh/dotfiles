@@ -162,6 +162,17 @@
         ]
       }
     ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/log-session-stop.sh",
+            "async": true
+          }
+        ]
+      }
+    ],
     "StopFailure": [
       {
         "matcher": "rate_limit|overloaded|server_error|max_output_tokens|billing_error|authentication_failed",
@@ -193,6 +204,16 @@
             "type": "command",
             "command": "bash ~/.claude/hooks/block-main-edit.sh",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "prompt",
+            "if": "Bash(dbt *)",
+            "prompt": "You are checking one Bash command before it runs. Hook input: $ARGUMENTS\n\nLook only at tool_input.command. Answer {\"ok\": false, \"reason\": \"...\"} when the command runs dbt and at least one of these holds:\n1. The dbt subcommand is run, build, seed or snapshot, and the command itself names a production target: --target or -t with a value such as prod or production, or a DBT_TARGET assignment with such a value.\n2. The command has --full-refresh (or its short form -f on run, build or seed), whatever the target.\n\nOtherwise answer {\"ok\": true}. Do not block dbt commands that only read or that have no production target written in the command, such as ls, parse, compile, test, show, docs, debug, deps, or run/build/seed/snapshot against dev or the default target. Do not guess the target from the directory or from profiles.yml.\n\nWrite the reason in Japanese: say which rule matched, and tell Claude not to rephrase the command and to ask the user to run it themselves."
           }
         ]
       }
