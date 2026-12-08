@@ -1,4 +1,7 @@
-// Comment on Claude Code's latest reply, block by block, and send the comments back together.
+// Comment on Claude Code's replies, block by block, and send the comments back together.
+// It opens on the latest reply; [ and ] step through earlier ones. Unsent comments are kept as a draft
+// per reply (in shared state), so closing the pane, a new reply or a restart does not lose them.
+// While open it rereads the transcript every few seconds and follows a new reply when nothing is unsent.
 //
 // Opens in two steps (keys.json: "cmd-u": "mod.open:redpen"):
 //   1. mod.open starts it as an invisible 1px popup, which picks the target Claude.
@@ -16,6 +19,9 @@ import { appHome, closeOverlay, exec, focused, hc, nextCommand, notify, panes, p
 
 const MOD = "redpen";
 const LAST = "redpen.last";
+const DRAFTS = "redpen.drafts"; // shared: { <reply id>: { comments: [[block, text], ...], overall } }, newest last
+const DRAFTS_KEPT = 30;
+const POLL_MS = 4000;
 const QUOTE_LINES = 5;
 const QUOTE_LINE_CHARS = 200;
 const PAGE_PX = 240;
@@ -74,10 +80,12 @@ function quote(block) {
 }
 
 // The message sent to Claude. Comments follow the order of the blocks.
-export function compose(blocks, comments, overall) {
+// earlier: the reply is not the latest one, so say which reply the quotes come from.
+export function compose(blocks, comments, overall, earlier) {
   const items = [...comments.keys()].sort((a, b) => a - b).map((i) => `${quote(blocks[i])}\n${comments.get(i)}`);
   if (!items.length && !overall) return "";
-  const parts = ["Comments on your previous reply. Please address them.", ...items];
+  const head = earlier ? `Comments on an earlier reply of yours (${earlier}), not the latest one. Please address them.` : "Comments on your previous reply. Please address them.";
+  const parts = [head, ...items];
   if (overall) parts.push(`Overall comment:\n${overall}`);
   return parts.join("\n\n");
 }
@@ -91,6 +99,8 @@ export default class Redpen extends View {
       return;
     }
     this.terminal = p.terminal;
+    this.replies = [];
+    this.index = 0;
     this.blocks = [];
     this.comments = new Map();
     this.active = null;
@@ -107,7 +117,7 @@ export default class Redpen extends View {
     this.comment.on("blur", (_e, cx) => { this.commentFocused = false; cx.notify(); });
     this.overall.on("focus", (_e, cx) => { this.overallFocused = true; cx.notify(); });
     this.overall.on("blur", (_e, cx) => { this.overallFocused = false; cx.notify(); });
-    this.overall.on("change", (_e, cx) => cx.notify());
+    this.overall.on("change", (_e, cx) => { this.persist(); cx.notify(); });
     this.comment.on("submit", (e, cx) => { if (e.secondary) { this.save(); cx.notify(); } });
     this.overall.on("submit", (e, cx) => { if (e.secondary) this.send(cx); });
     cx.spawn(async (cx) => {
@@ -121,6 +131,8 @@ export default class Redpen extends View {
       }
     });
     this.load(cx);
+    // Follow the conversation while open (quietly: no loading state, errors keep what is shown).
+    cx.timer.every(POLL_MS, (cx) => { if (!this.loading && !this.error) this.load(cx, true); });
     cx.timer.after(100, () => this.takeKeyboard());
     // Take the keyboard when focus comes back to this pane (e.g. pane.go from a keybinding).
     // Only at the moment it arrives: taking it constantly would steal input from pickers opened above.
@@ -165,20 +177,28 @@ export default class Redpen extends View {
 
   // ─── Loading the reply ───
 
-  load(cx) {
+  load(cx, quiet) {
     this.terminal = (shared(LAST) ?? {})[props()?.tab] ?? this.terminal;
-    this.loading = true;
+    if (this.polling) return;
+    this.polling = true;
+    if (!quiet) this.loading = true;
     cx.spawn(async (cx) => {
+      let changed = !quiet;
       try {
-        const reply = await this.fetchReply();
-        this.error = reply.error ?? null;
-        if (!reply.error) this.apply(reply);
+        const got = await this.fetchReply();
+        if (got.error) {
+          if (!quiet) this.error = got.error;
+        } else {
+          this.error = null;
+          changed = this.apply(got) || changed;
+        }
       } catch (err) {
         // Don't stay in loading after a failure: Reload would stop working too.
-        this.error = String(err);
+        if (!quiet) this.error = String(err);
       }
-      this.loading = false;
-      cx.notify();
+      this.polling = false;
+      if (!quiet) this.loading = false;
+      if (changed) cx.notify();
     });
   }
 
@@ -195,30 +215,71 @@ export default class Redpen extends View {
       return { error: `Transcript not found: ${path}\nClaude has not replied yet, or it inherited CLAUDE_CODE_CHILD_SESSION and is not saving transcripts. Start Claude in a new tab.` };
     }
     if (r.code !== 0) return { error: r.stderr || "Could not read the transcript." };
-    const reply = JSON.parse(r.stdout);
-    return reply.text ? reply : { error: "No reply yet." };
+    const replies = JSON.parse(r.stdout).replies ?? [];
+    return replies.length ? { replies } : { error: "No reply yet." };
   }
 
-  apply(reply) {
-    if (reply.id === this.replyId) {
-      this.incoming = null;
-    } else if (this.comments.size || this.active !== null) {
-      this.incoming = reply; // Never discard unsent comments on its own
-    } else {
-      this.show(reply);
+  // Takes a fresh list of replies. Returns whether anything shown changed.
+  apply({ replies }) {
+    const latest = replies[replies.length - 1];
+    const wasLatest = this.replies[this.replies.length - 1];
+    const onLatest = !this.replyId || this.replyId === wasLatest?.id;
+    const before = `${this.replies.length}|${wasLatest?.id}|${wasLatest?.text.length}|${this.incoming}`;
+    this.replies = replies;
+    if (latest.id !== wasLatest?.id || !this.replyId) {
+      // A new reply. Follow it unless something is being written here or an earlier reply is open.
+      if (onLatest && !this.dirty()) this.show(replies.length - 1);
+      else this.incoming = true;
+    } else if (onLatest && latest.text.length !== wasLatest.text.length && !this.dirty()) {
+      this.show(replies.length - 1); // The same reply grew (it was still being written)
     }
+    const at = replies.findIndex((x) => x.id === this.replyId);
+    if (at < 0) this.show(replies.length - 1); // The open reply fell out of the list
+    else this.index = at;
+    if (this.index === replies.length - 1) this.incoming = false;
+    const now = replies[replies.length - 1];
+    return before !== `${replies.length}|${now.id}|${now.text.length}|${this.incoming}`;
   }
 
-  show(reply) {
-    this.replyId = reply.id;
+  dirty() {
+    return this.comments.size > 0 || this.active !== null || Boolean(this.overall.value().trim());
+  }
+
+  // Opens reply number i with its draft, if it has one.
+  show(i) {
+    const reply = this.replies[i];
+    if (!reply) return;
+    this.commit();
+    this.index = i;
+    this.replyId = null; // No persist() while the fields below are being replaced
     this.blocks = splitBlocks(reply.text);
-    this.comments = new Map();
+    const draft = (shared(DRAFTS) ?? {})[reply.id] ?? {};
+    this.comments = new Map((draft.comments ?? []).filter(([n]) => n < this.blocks.length));
+    this.overall.set_value(draft.overall ?? "");
+    this.replyId = reply.id;
     this.active = null;
-    this.incoming = null;
+    if (i === this.replies.length - 1) this.incoming = false;
     this.sendError = null;
-    this.quitArmed = false;
     this.cursor = 0;
     this.reveal();
+  }
+
+  // Saves the open reply's unsent comments, or forgets them when there are none. Keeps the newest DRAFTS_KEPT.
+  persist() {
+    if (!this.replyId) return;
+    const all = { ...(shared(DRAFTS) ?? {}) };
+    delete all[this.replyId];
+    const overall = this.overall.value();
+    if (this.comments.size || overall.trim()) all[this.replyId] = { comments: [...this.comments], overall };
+    const ids = Object.keys(all);
+    for (const old of ids.slice(0, Math.max(0, ids.length - DRAFTS_KEPT))) delete all[old];
+    setShared(DRAFTS, all);
+  }
+
+  // The time of a reply as HH:MM (local).
+  time(reply) {
+    const d = reply?.timestamp ? new Date(reply.timestamp) : null;
+    return d && !Number.isNaN(d.getTime()) ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "";
   }
 
   // ─── Keyboard movement ───
@@ -287,6 +348,7 @@ export default class Redpen extends View {
     if (text) this.comments.set(this.active, text);
     else this.comments.delete(this.active);
     this.active = null;
+    this.persist();
   }
 
   save() {
@@ -303,6 +365,7 @@ export default class Redpen extends View {
   remove(i) {
     this.comments.delete(i);
     if (this.active === i) this.active = null;
+    this.persist();
     this.handle.focus();
   }
 
@@ -310,7 +373,8 @@ export default class Redpen extends View {
 
   send(cx) {
     this.commit();
-    const text = compose(this.blocks, this.comments, this.overall.value().trim());
+    const earlier = this.index < this.replies.length - 1 ? `sent at ${this.time(this.replies[this.index])}` : null;
+    const text = compose(this.blocks, this.comments, this.overall.value().trim(), earlier);
     if (!text || this.sending) return;
     this.sending = true;
     this.sendError = null;
@@ -318,6 +382,9 @@ export default class Redpen extends View {
       const r = await hc(["send", this.terminal, text]);
       this.sending = false;
       if (r.code === 0) {
+        this.comments = new Map();
+        this.overall.set_value("");
+        this.persist(); // Sent: forget the draft
         this.leave();
       } else {
         this.sendError = r.code === 9
@@ -334,11 +401,10 @@ export default class Redpen extends View {
     run("pane.focus", { terminal: this.terminal });
   }
 
-  // With unsent comments, the first q does not close.
+  // Unsent comments stay as a draft, so closing needs no confirmation.
   quit() {
-    if (!this.comments.size && !this.overall.value().trim()) return this.leave();
-    if (this.quitArmed) return this.leave();
-    this.quitArmed = true;
+    this.commit();
+    this.leave();
   }
 
   key(e, cx) {
@@ -360,7 +426,6 @@ export default class Redpen extends View {
     }
     const action = this.keyAction(k, cx);
     if (!action) return;
-    if (action !== "q") this.quitArmed = false;
     cx.stop_propagation();
     cx.notify();
   }
@@ -381,7 +446,9 @@ export default class Redpen extends View {
       case "d": case "x": if (has) this.remove(this.cursor); return "d";
       case "a": this.overall.focus(); return "a";
       case "r": if (!this.loading) this.load(cx); return "r";
-      case "n": if (this.incoming) this.show(this.incoming); return "n";
+      case "n": if (this.incoming) this.show(this.replies.length - 1); return "n";
+      case "[": if (has && this.index > 0) this.show(this.index - 1); return "[";
+      case "]": if (has && this.index < this.replies.length - 1) this.show(this.index + 1); return "]";
       case "q": this.quit(); return "q";
       default: return null;
     }
@@ -429,7 +496,7 @@ export default class Redpen extends View {
   hint() {
     if (this.active !== null) return "⌘↵ save · Esc cancel";
     if (this.overallFocused) return "⌘↵ send · Esc back to list";
-    return "j/k move · g/G top/bottom · ^D/^U read long blocks · Enter comment · d delete · a overall · r reload · q close";
+    return "j/k move · g/G top/bottom · ^D/^U read long blocks · Enter comment · d delete · a overall · [ ] earlier/later reply · r reload · q close (drafts are kept)";
   }
 
   render() {
@@ -438,18 +505,22 @@ export default class Redpen extends View {
     const state = terminals().find((x) => x.address === this.terminal)?.status;
     const title = panes().find((x) => x.terminal === this.terminal)?.title ?? this.terminal;
     const count = this.comments.size + (this.active !== null ? 1 : 0);
+    const earlier = this.index < this.replies.length - 1;
     const canSend = !this.sending && !this.error && (count > 0 || Boolean(this.overall.value().trim()));
     return v_flex().id("redpen-root").track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
       .size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13)
       .child(h_flex().flex_none().h(38).px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_none().font_semibold().child("Redpen"))
         .child(div().flex_1().truncate().text_size(12).text_color(t.dim).child(`${title} (${this.terminal})`))
+        .when(this.replies.length > 0, (el) => el.child(div().flex_none().px(8).h(22).flex().items_center().rounded(6).text_size(11.5)
+          .bg(earlier ? t.accent + "24" : t.raised).text_color(earlier ? t.accent : t.muted)
+          .child(`${earlier ? "earlier reply" : "latest reply"} ${this.index + 1}/${this.replies.length} · ${this.time(this.replies[this.index])}`)))
         .child(this.button(t, "redpen-reload", "Reload", false, !this.loading, (_e, cx) => { this.load(cx); cx.notify(); })))
       .when(state === "working", (el) => el.child(div().flex_none().px(14).py(6).bg(t.raised).text_size(12).text_color(t.working)
         .child("Claude is working. This may be a partial reply.")))
       .when(Boolean(this.incoming), (el) => el.child(h_flex().flex_none().px(14).py(6).gap(8).items_center().bg(t.raised)
-        .child(div().flex_1().text_size(12).text_color(t.muted).child("A new reply is available. Press n to switch; your comments will be discarded."))
-        .child(this.button(t, "redpen-switch", "Switch", false, true, (_e, cx) => { this.show(this.incoming); cx.notify(); }))))
+        .child(div().flex_1().text_size(12).text_color(t.muted).child("A new reply is available. Press n to open it; the comments here stay as a draft."))
+        .child(this.button(t, "redpen-switch", "Open", false, true, (_e, cx) => { this.show(this.replies.length - 1); cx.notify(); }))))
       .when(Boolean(this.error), (el) => el.child(v_flex().flex_1().min_h(0).p(16).gap(4).text_size(13).text_color(t.muted)
         .children(this.error.split("\n").map((line) => div().child(line)))))
       .when(!this.error, (el) => el.child(v_flex().id(`redpen-list-${this.viewId}`).flex_1().flex_shrink(1).min_h(0).overflow_y_scrollbar().px(8).py(8)
@@ -459,7 +530,6 @@ export default class Redpen extends View {
       .child(v_flex().flex_none().px(14).py(10).gap(8).border_t(1).border_color(t.border)
         .child(this.textarea(t, this.overall, this.overallFocused))
         .when(Boolean(this.sendError), (el) => el.child(div().text_size(12).text_color(t.blocked).child(this.sendError)))
-        .when(Boolean(this.quitArmed), (el) => el.child(div().text_size(12).text_color(t.blocked).child("You have unsent comments. Press q again to discard them and close.")))
         .child(div().text_size(11).text_color(t.dim).child(this.hint()))
         .child(h_flex().gap(8).items_center()
           .child(div().flex_1().text_size(12).text_color(t.dim).child(`${this.blocks.length ? this.cursor + 1 : 0} / ${this.blocks.length} · ${count} comment${count === 1 ? "" : "s"}`))

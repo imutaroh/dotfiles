@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Print the latest reply from a Claude Code transcript (JSONL) as JSON.
+"""Print the recent replies from a Claude Code transcript (JSONL) as JSON.
 
-The latest reply is the last assistant message with a text block (lines sharing a message.id are joined).
+A reply is an assistant message with a text block (lines sharing a message.id are joined).
 Subagent messages (isSidechain) and API error pseudo-messages are skipped.
-Exits with code 3 when the transcript does not exist. Prints {"text": ""} when there is no reply yet.
+Output: {"replies": [{"id", "timestamp", "text"}, ...]} oldest first, at most LIMIT of the newest.
+Exits with code 3 when the transcript does not exist. Prints {"replies": []} when there is no reply yet.
 """
 import json
 import sys
 
+LIMIT = 30
 
-def latest_reply(lines):
-    message_id, texts, timestamp = None, [], None
+
+def recent_replies(lines, limit=LIMIT):
+    replies = []
     for line in lines:
         if '"assistant"' not in line:  # Skip through large transcripts quickly
             continue
@@ -28,17 +31,18 @@ def latest_reply(lines):
         found = [t for t in found if t.strip()]
         if not found:
             continue
-        if message.get("id") != message_id:
-            message_id, texts = message.get("id"), []
-        texts += found
-        timestamp = entry.get("timestamp")
-    return {"id": message_id, "timestamp": timestamp, "text": "\n\n".join(texts)}
+        if replies and replies[-1]["id"] == message.get("id"):
+            replies[-1]["texts"] += found
+        else:
+            replies.append({"id": message.get("id"), "texts": found})
+        replies[-1]["timestamp"] = entry.get("timestamp")
+    return [{"id": r["id"], "timestamp": r["timestamp"], "text": "\n\n".join(r["texts"])} for r in replies[-limit:]]
 
 
 def main():
     try:
         with open(sys.argv[1], encoding="utf-8", errors="replace") as f:
-            print(json.dumps(latest_reply(f), ensure_ascii=False))
+            print(json.dumps({"replies": recent_replies(f)}, ensure_ascii=False))
     except FileNotFoundError:
         print(f"no transcript: {sys.argv[1]}", file=sys.stderr)
         return 3
