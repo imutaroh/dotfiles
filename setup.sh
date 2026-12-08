@@ -57,6 +57,8 @@ fi
 # hview: HTML / Markdown を Herdr の html-viewer ペインで開く（yazi で選べる）
 mkdir -p ~/.local/bin
 link "$DOTFILES_DIR/bin/hview" ~/.local/bin/hview
+# web: URL や手元の HTML / Markdown を Herdr のアプリ内ブラウザ（herdr-browser）で開く
+link "$DOTFILES_DIR/bin/web" ~/.local/bin/web
 
 # Codex 用のスクリプトは tomllib を使う（Python 3.11 以上）。macOS 標準の python3 は 3.9 なので使えない
 codex_python() {
@@ -231,6 +233,7 @@ mkdir -p ~/.claude/hooks
 link "$DOTFILES_DIR/.claude/hooks/play-sound.sh" ~/.claude/hooks/play-sound.sh
 link "$DOTFILES_DIR/.claude/hooks/log-session-stop.sh" ~/.claude/hooks/log-session-stop.sh
 link "$DOTFILES_DIR/.claude/hooks/block-main-edit.sh" ~/.claude/hooks/block-main-edit.sh
+link "$DOTFILES_DIR/.claude/hooks/artifact-to-browser.sh" ~/.claude/hooks/artifact-to-browser.sh
 
 mkdir -p ~/.claude/output-styles
 link "$DOTFILES_DIR/.claude/output-styles/15sai.md" ~/.claude/output-styles/15sai.md

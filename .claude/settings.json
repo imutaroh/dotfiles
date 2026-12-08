@@ -4,7 +4,8 @@
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
     "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1",
     "CLAUDE_CODE_PLUGIN_DIRS": "~/dotfiles/.claude/mods/image-view-bytes",
-    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1",
+    "CLAUDE_CODE_ARTIFACT_AUTO_OPEN": "0"
   },
   "permissions": {
     "allow": [
@@ -206,6 +207,18 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Artifact|mcp__claude-artifacts__.*)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/artifact-to-browser.sh",
+            "async": true
+          }
+        ]
+      }
     ]
   },
   "statusLine": {
@@ -227,6 +240,7 @@
     }
   },
   "outputStyle": "default",
+  "viewMode": "focus",
   "language": "japanese",
   "modelSettings": {
     "claude-opus-5": {
@@ -246,7 +260,6 @@
   "awaySummaryEnabled": false,
   "showClearContextOnPlanAccept": true,
   "tui": "fullscreen",
-  "viewMode": "focus",
   "voice": {
     "enabled": true,
     "mode": "hold"
