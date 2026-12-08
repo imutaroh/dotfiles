@@ -69,6 +69,7 @@
     "cmd-shift-e": "status-keys.cycle",
     "cmd-shift-g": "status-keys.changes",
     "cmd-shift-i": "status-keys.issues",
+    "cmd-shift-j": "status-keys.unread",
     "cmd-u": "mod.open:redpen"
   },
   "layout:mine": {

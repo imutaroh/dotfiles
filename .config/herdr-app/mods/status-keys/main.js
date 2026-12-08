@@ -38,12 +38,23 @@ function cyclePanel() {
   else { run("layout.select", { stack: "panel-body", child: next }); run("layout.show", { id: "panel" }); }
 }
 
+// 待っているエージェントへ順に飛ぶ。入力待ち（blocked）を先、見ていない間に終わったもの（done）を後にし、
+// 同じ組の中は新しく変わった順。いまフォーカスしているものの次へ進む（tanuuuuuuu/dotfiles の my-keys の考え方を自分で書き直した）
+function nextWaiting() {
+  const rank = { blocked: 0, done: 1 };
+  const list = agents().filter(a => a.status in rank).sort((a, b) => rank[a.status] - rank[b.status] || b.seq - a.seq);
+  if (!list.length) return;
+  const at = list.findIndex(a => a.focused);
+  run("agent.focus", { terminal: list[(at + 1) % list.length].address });
+}
+
 export default class WorkspaceStatus extends View {
   init(_props, cx) {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
         if (c === "cycle") cyclePanel();
+        else if (c === "unread") nextWaiting();
         else if (PANELS.includes(c)) togglePanel(c);
         cx.notify();
       }
