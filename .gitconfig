@@ -21,10 +21,11 @@
 	default = current
 
 [merge]
-	conflictstyle = diff3
+	conflictstyle = zdiff3
 
 [diff]
 	algorithm = histogram
+	colorMoved = default
 
 [help]
 	autocorrect = 0
