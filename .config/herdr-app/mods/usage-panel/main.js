@@ -16,18 +16,18 @@ const POLL_MS = 20000;
 const HOUR = 3600000;
 const WINDOWS = [
   { key: "five_hour", label: "5h", ms: 5 * HOUR, floor: HOUR / 2 },
-  { key: "seven_day", label: "週", ms: 7 * 24 * HOUR, floor: 24 * HOUR },
+  { key: "seven_day", label: "7d", ms: 7 * 24 * HOUR, floor: 24 * HOUR },
 ];
 // 見込みがこれ以上なら注意、100 以上なら警告
 const TIGHT = 85;
 
 export function remaining(ms) {
-  if (ms <= 0) return "0分";
+  if (ms <= 0) return "0m";
   const mins = Math.floor(ms / 60000);
-  if (mins < 60) return `${mins}分`;
+  if (mins < 60) return `${mins}m`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}時間${mins % 60 ? ` ${mins % 60}分` : ""}`;
-  return `${Math.floor(hours / 24)}日${hours % 24 ? ` ${hours % 24}時間` : ""}`;
+  if (hours < 24) return `${hours}h${mins % 60 ? ` ${mins % 60}m` : ""}`;
+  return `${Math.floor(hours / 24)}d${hours % 24 ? ` ${hours % 24}h` : ""}`;
 }
 
 // 1 つの枠の読み。pct: 使った割合、resetsAt: リセットの時刻（ms）、w: WINDOWS の 1 つ。
@@ -73,17 +73,17 @@ export default class UsagePanel extends View {
     const r = reading(Number(raw.used_percentage), Number(raw.resets_at) * 1000, w, now);
     const over = r.hitsIn !== null, tight = !over && r.projected >= TIGHT;
     const color = over ? t.blocked : tight ? t.working : t.accent;
-    const note = r.left <= 0 ? "リセット済み"
-      : over ? `あと ${remaining(r.hitsIn)}で上限`
-      : `このペースで ${r.projected}%`;
+    const note = r.left <= 0 ? "reset"
+      : over ? `limit in ${remaining(r.hitsIn)}`
+      : `on pace for ${r.projected}%`;
     return v_flex().w_full().gap(3)
       .child(h_flex().w_full().gap(8).items_center()
-        .child(div().w(18).flex_none().text_size(11).text_color(t.dim).child(w.label))
+        .child(div().w(20).flex_none().text_size(11).text_color(t.dim).child(w.label))
         .child(h_flex().flex_1().h(5).rounded(3).overflow_hidden().bg(t.border)
           .child(div().h(5).flex_grow(Math.min(100, r.pct)).bg(color))
           .child(div().h(5).flex_grow(100 - Math.min(100, r.pct))))
         .child(div().w(34).flex_none().text_right().text_size(12).font_medium().text_color(over || tight ? color : t.foreground).child(`${r.pct}%`)))
-      .child(h_flex().w_full().pl(26).justify_between().text_size(10.5)
+      .child(h_flex().w_full().pl(28).justify_between().text_size(10.5)
         .child(div().text_color(over || tight ? color : t.dim).child(note))
         .when(r.left > 0, (el) => el.child(div().text_color(t.dim).child(`↻ ${remaining(r.left)}`))));
   }
@@ -97,8 +97,8 @@ export default class UsagePanel extends View {
     return v_flex().id("usage-panel").size_full().min_h(0).bg(t.chrome).px(16).pt(8).pb(8).gap(7)
       .child(h_flex().w_full().flex_none().justify_between().text_size(11.5).text_color(t.dim)
         .child("Claude usage")
-        .when(mins !== null && mins >= 5, (el) => el.child(div().text_size(10.5).child(`${mins < 60 ? `${mins} 分` : `${Math.floor(mins / 60)} 時間`}前の値`))))
+        .when(mins !== null && mins >= 5, (el) => el.child(div().text_size(10.5).child(`${mins < 60 ? `${mins}m` : `${Math.floor(mins / 60)}h`} ago`))))
       .children(rows)
-      .when(!rows.length, (el) => el.child(div().text_size(11.5).text_color(t.dim).child("まだ値がありません（Claude Code が 1 回返答すると出ます）")));
+      .when(!rows.length, (el) => el.child(div().text_size(11.5).text_color(t.dim).child("No data yet (shown after Claude Code replies once)")));
   }
 }
