@@ -28,8 +28,11 @@ const LINE_PX = 22;
 const WRAP_CHARS = 40;
 const WHEEL_BLOCK_PX = 60;
 const PROMPT_CHARS = 600;
-const MINE = "#9fc08f";      // The colour of your own bubbles
-const MINE_TEXT = "#15171d";
+// The look follows the glass layout: dark translucent cards, thin white borders, the theme accent for your side.
+const CARD = "#ffffff0d";      // Claude's bubble
+const LINE = "#ffffff1f";      // Thin borders
+const INK = "#15171d";         // Text on a filled accent button
+const PROSE = "Hiragino Sans"; // The UI font falls back to a heavy weight for Japanese, which is hard to read
 const BUBBLE_W = 600;         // The widest a bubble of yours gets (the dialog is 920 wide)
 
 // Splits Markdown into commentable blocks: blank-line separated paragraphs, headings and
@@ -456,8 +459,8 @@ export default class Redpen extends View {
 
   button(t, id, text, primary, enabled, action) {
     return h_flex().id(id).flex_none().h(28).px(12).items_center().rounded(14)
-      .border_1().border_color(primary ? MINE : t.input).bg(primary ? MINE : t.raised)
-      .text_color(primary ? MINE_TEXT : t.foreground).text_size(12).font_medium()
+      .border_1().border_color(primary ? t.accent : LINE).bg(primary ? t.accent : CARD)
+      .text_color(primary ? INK : t.foreground).text_size(12).font_medium()
       .when(!enabled, (el) => el.opacity(0.45))
       .when(enabled, (el) => el.cursor_pointer().hover((s) => s.opacity(0.88)).on_click(action))
       .child(text);
@@ -465,16 +468,16 @@ export default class Redpen extends View {
 
   textarea(t, state, focused) {
     return Textarea.new(state).w_full().px(12).py(8).rounded(14).border_1()
-      .border_color(focused ? MINE : t.input).bg(t.surface).text_size(13).text_color(t.foreground);
+      .border_color(focused ? t.accent : LINE).bg("#00000033").text_size(14).text_color(t.foreground);
   }
 
   // One block of a reply, inside Claude's bubble.
   block(t, x, i) {
     const current = this.cursor === i, marked = this.comments.has(x.key) || this.active === x.key;
     return div().id(`redpen-block-${i}`).w_full().px(10).py(4).rounded(8).cursor_pointer()
-      .border_l(2).border_color(current ? t.accent : marked ? MINE : "#00000000")
-      .when(current, (el) => el.bg(t.selected))
-      .hover((s) => s.bg(t.hover))
+      .border_l(2).border_color(current ? t.accent : marked ? t.accent + "80" : "#00000000")
+      .when(current, (el) => el.bg(t.accent + "24"))
+      .hover((s) => s.bg("#ffffff0f"))
       .on_click((_e, cx) => { this.edit(i); cx.notify(); })
       // Don't load remote images from a reply: just showing it must not reach the network.
       .child(TextView.markdown(`redpen-md-${x.key}`, x.text.replace(/!\[([^\]]*)\]\(\s*<?https?:[^)]*\)/gi, "[image: $1]")).selectable(false));
@@ -482,11 +485,11 @@ export default class Redpen extends View {
 
   // Your side of the chat: a bubble on the right. sent: a prompt already in the conversation; otherwise a comment not sent yet.
   right(t, id, body, sent, action) {
-    const bubble = v_flex().id(id).px(12).py(8).gap(2).rounded(14).text_size(13)
-      .when(sent, (el) => el.bg(MINE).text_color(MINE_TEXT))
-      .when(!sent, (el) => el.bg(MINE + "2e").border_1().border_color(MINE).text_color(t.foreground))
+    const bubble = v_flex().id(id).px(14).py(9).gap(2).rounded(16).border_1().text_color(t.foreground)
+      .when(sent, (el) => el.bg(t.accent + "38").border_color(t.accent + "59"))
+      .when(!sent, (el) => el.bg(t.accent + "1a").border_color(t.accent))
       .when(Boolean(action), (el) => el.cursor_pointer().hover((s) => s.opacity(0.88)).on_click(action))
-      .when(!sent, (el) => el.child(div().text_size(10.5).font_semibold().text_color(MINE).child("not sent yet")))
+      .when(!sent, (el) => el.child(div().text_size(10.5).font_semibold().text_color(t.accent).child("not sent yet")))
       // A blank line is a small gap, not a full empty line
       .children(body.replace(/\n{3,}/g, "\n\n").split("\n").map((line) => (line.trim() ? div().w_full().child(line) : div().h(6))));
     // The spacer takes the room on the left; max_w makes long lines wrap instead of running off the left edge
@@ -515,7 +518,7 @@ export default class Redpen extends View {
         reply = x.reply;
         out.push(div().flex_none().pl(6).pt(6).text_size(10.5).text_color(t.dim).child(`Claude · ${clock(x.timestamp)}`));
       }
-      bubble = bubble ?? v_flex().flex_1().min_w_0().p(4).gap(1).rounded(14).bg(t.raised).border_1().border_color(t.border);
+      bubble = bubble ?? v_flex().flex_1().min_w_0().p(6).gap(2).rounded(16).bg(CARD).border_1().border_color(LINE);
       bubble = bubble.child(this.block(t, x, i));
       if (this.active === x.key) {
         close();
@@ -549,15 +552,15 @@ export default class Redpen extends View {
     const blocks = this.rows.filter((x) => x.kind === "block").length;
     const at = this.rows.slice(0, this.cursor + 1).filter((x) => x.kind === "block").length;
     return v_flex().id("redpen-root").track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
-      .size_full().min_h(0).bg(t.popover).text_color(t.foreground).text_size(13)
-      .child(h_flex().flex_none().h(44).px(16).gap(10).items_center().border_b(1).border_color(t.border)
-        .child(div().size(10).flex_none().rounded(5).bg(state === "working" ? t.working : MINE))
+      .size_full().min_h(0).bg("#1c1e24").text_color(t.foreground).font_family(PROSE).font_weight(400).text_size(14).line_height("23px")
+      .child(h_flex().flex_none().h(44).px(16).gap(10).items_center().border_b(1).border_color(LINE)
+        .child(div().size(10).flex_none().rounded(5).bg(state === "working" ? t.working : t.accent))
         .child(div().flex_none().font_semibold().text_size(14).child("Redpen"))
         .child(div().flex_1().truncate().text_size(12).text_color(t.dim).child(title))
         .child(this.button(t, "redpen-reload", "Reload", false, !this.loading, (_e, cx) => { this.load(cx); cx.notify(); })))
-      .when(state === "working", (el) => el.child(div().flex_none().px(16).py(6).bg(t.raised).text_size(12).text_color(t.working)
+      .when(state === "working", (el) => el.child(div().flex_none().px(16).py(6).bg(CARD).text_size(12).text_color(t.working)
         .child("Claude is working. The last reply may be partial.")))
-      .when(Boolean(this.incoming), (el) => el.child(h_flex().flex_none().px(16).py(6).gap(8).items_center().bg(t.raised)
+      .when(Boolean(this.incoming), (el) => el.child(h_flex().flex_none().px(16).py(6).gap(8).items_center().bg(CARD)
         .child(div().flex_1().text_size(12).text_color(t.muted).child("A new reply arrived. Press n to go to it; the comments here stay."))
         .child(this.button(t, "redpen-latest", "Latest", false, true, (_e, cx) => { this.toLatest(this.latest); cx.notify(); }))))
       .when(Boolean(this.error), (el) => el.child(v_flex().flex_1().min_h(0).p(16).gap(4).text_size(13).text_color(t.muted)
@@ -565,7 +568,7 @@ export default class Redpen extends View {
       .when(!this.error, (el) => el.child(v_flex().id(`redpen-list-${this.viewId}`).flex_1().flex_shrink(1).min_h(0).overflow_y_scrollbar().px(14).py(10)
         .on_scroll_wheel((e, cx) => this.wheel(e, cx))
         .child(v_flex().flex_none().w_full().gap(8).mt(-this.offset).children(this.chat(t)))))
-      .child(v_flex().flex_none().px(16).py(10).gap(8).border_t(1).border_color(t.border)
+      .child(v_flex().flex_none().px(16).py(10).gap(8).border_t(1).border_color(LINE)
         .child(this.textarea(t, this.overall, this.overallFocused))
         .when(Boolean(this.sendError), (el) => el.child(div().text_size(12).text_color(t.blocked).child(this.sendError)))
         .child(div().text_size(11).text_color(t.dim).child(this.hint()))
