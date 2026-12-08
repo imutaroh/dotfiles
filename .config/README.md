@@ -7,13 +7,11 @@
 ```
 .config/
 ├── herdr-app/         # Herdr デスクトップアプリ（普段の環境）
-├── herdr/             # Herdr ターミナル版（以前の環境）
 ├── ghostty/           # ターミナルエミュレータ（以前の環境）
 ├── nvim/              # エディタ（詳細は nvim/README.md）
 ├── starship.toml      # シェルプロンプト
 ├── git/               # グローバル gitignore
 ├── gh-dash/           # GitHub の PR / Issue ダッシュボード
-├── plannotator-tui/   # Herdr ターミナル版のレビュー画面
 ├── yazi/              # ターミナルのファイラー
 ├── karabiner/         # キー入力のカスタマイズ
 ├── mise/              # ランタイムのバージョン管理
@@ -59,20 +57,6 @@ herdr-app do mod.open '{"name":"tab-autoname"}'
 
 `.zprofile` は、Herdr の端末に漏れた Claude Code と旧 herdr の環境変数を消す。Claude Code の中から Herdr を起動すると変数が全端末に漏れ、その端末で動かす Claude Code が会話ログを保存しなくなるため。
 
-### Herdr ターミナル版
-
-以前の環境。`herdr/` に設定を残している。
-
-| ファイル | 説明 |
-|----------|------|
-| `config.toml` | キーバインドなどの設定 |
-| `agent-taborder-watch.py` | タブ名に位置番号を付ける常駐スクリプト（`setup.sh` は登録しない。使うときは `launchd/optional/` の plist の `__HOME__` を置き換えて登録する） |
-| `annotate-refresh.sh` | エージェントの最新の返答をレビュー画面（herdr-annotate）で開く。Cmd+U / Cmd+Shift+U の呼び出し口 |
-| `sidechat.sh` | 表示中の Claude の会話を fork してポップアップで開く（Cmd+;） |
-| `scripts/slot-machine.sh` | エージェントの作業が終わった瞬間にサイドバーへスロット風の演出を流す。`setup.sh` は配置しないので手で起動する。bash 4 以上が必要で、表示するには `config.toml` のサイドバー定義に `$slot` トークンを足す（標準の設定には入っていない） |
-
-レビュー画面は `herdr integration install claude`（`setup.sh` が実行する）で入るセッション情報を使って、対象の Claude を特定する。
-
 ## [Ghostty](https://ghostty.org/)
 
 以前の環境で使っていたターミナルエミュレータ。`config` に設定を残している。
@@ -83,7 +67,7 @@ herdr-app do mod.open '{"name":"tab-autoname"}'
 | フォント | Moralerspace Argon（14pt、行間 +2px） |
 | 背景 | 不透明度 0.9、ぼかし 30 |
 | ウィンドウ | パディング 16px、タイトルバー透明 |
-| キーバインド | Cmd 系のキーを Herdr ターミナル版のプレフィックス（Ctrl+Q）+ キーに変換して送る。左 Option は Alt として使う |
+| キーバインド | 左 Option は Alt として使う |
 
 ## [Neovim](https://neovim.io/)
 

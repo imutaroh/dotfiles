@@ -87,34 +87,6 @@ alias icat='chafa -f kitty'
 #   herdr で Codex のペインを prefix+minus で上下分割 → 下で codex-hud
 #   パスは ~/.zshrc のリンク先から求める（dotfiles を別の場所に置いても動く）
 alias codex-hud="bash ${${(%):-%x}:A:h}/.codex/scripts/codex-hud.sh"
-# desk: herdr に開発用の新しい Space（IDE 構成）を一発で組む（実行時のカレントディレクトリ基準）
-#   Space 名: ディレクトリ名
-#   タブ1「claude」: Claude Code
-#   タブ2「nvim」  : nvim
-#   引数でディレクトリ指定（省略時はカレントディレクトリ）
-desk() {
-  local dir="${1:-$PWD}"
-  dir=${dir:A}  # cd を使わず絶対パス化（chpwd フックの発火を避ける）
-  [[ -d $dir ]] || { echo "desk: ディレクトリがありません: $1" >&2; return 1; }
-  if [[ -z $1 && $dir == "$HOME" ]]; then
-    echo "desk: ホームディレクトリで実行しています。リポジトリに cd してから実行するか、desk <dir> で指定してください（本当にホームで開くなら desk ~）" >&2
-    return 1
-  fi
-  local out ws t1 p1 p3
-  out=$(herdr workspace create --cwd "$dir" --label "${dir:t}" --focus) || {
-    echo "desk: herdr の Space 作成に失敗しました（herdr 内で実行していますか？）" >&2
-    return 1
-  }
-  ws=$(echo "$out" | jq -r '.result.workspace.workspace_id // empty')
-  t1=$(echo "$out" | jq -r '.result.root_pane.tab_id // empty')
-  p1=$(echo "$out" | jq -r '.result.root_pane.pane_id // empty')
-  [[ -z $ws || -z $p1 ]] && { echo "desk: herdr の応答を解析できませんでした" >&2; return 1; }
-  herdr tab rename "$t1" claude >/dev/null
-  herdr pane run "$p1" "claude" >/dev/null
-  p3=$(herdr tab create --workspace "$ws" --cwd "$dir" --label nvim --no-focus | jq -r '.result.root_pane.pane_id // empty')
-  [[ -n $p3 ]] && herdr pane run "$p3" "nvim" >/dev/null
-}
-
 # ==================================================
 # Ghostty ヘルパー関数
 # ==================================================

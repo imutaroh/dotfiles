@@ -126,14 +126,6 @@ link "$DOTFILES_DIR/.config/uv/uv.toml" ~/.config/uv/uv.toml
 mkdir -p ~/.config/ghostty
 link "$DOTFILES_DIR/.config/ghostty/config" ~/.config/ghostty/config
 
-# herdr は config.toml と自作スクリプトのみ管理
-# （同ディレクトリのソケット・ログ・セッション状態は対象外）
-mkdir -p ~/.config/herdr
-link "$DOTFILES_DIR/.config/herdr/config.toml" ~/.config/herdr/config.toml
-link "$DOTFILES_DIR/.config/herdr/agent-taborder-watch.py" ~/.config/herdr/agent-taborder-watch.py
-link "$DOTFILES_DIR/.config/herdr/annotate-refresh.sh" ~/.config/herdr/annotate-refresh.sh
-link "$DOTFILES_DIR/.config/herdr/sidechat.sh" ~/.config/herdr/sidechat.sh
-
 # Herdr デスクトップアプリ（herdr-app）は keys.json・settings.json・下記の自作レイアウトと mod のみ管理。
 # アプリはズーム変更などで settings.json を symlink 越しに書き込む（リンクは置き換えない。2026-10-31 実測）。
 # 同ディレクトリの AGENTS.md・*.d.ts・付属の mods / layouts・view.json 等はアプリが起動時に生成するので対象外
@@ -187,10 +179,6 @@ if [ -x "$TANU/herdr-browser/herdr-browser" ]; then
     || (cd "$TANU/herdr-browser" && npm install && node node_modules/electron/install.js)
 fi
 
-# plannotator-tui（herdr-annotate のレビュー画面）は config.toml のみ管理
-mkdir -p ~/.config/plannotator-tui
-link "$DOTFILES_DIR/.config/plannotator-tui/config.toml" ~/.config/plannotator-tui/config.toml
-
 # yazi は yazi.toml のみ管理（keymap / theme を足すときはここにも追加）
 mkdir -p ~/.config/yazi
 link "$DOTFILES_DIR/.config/yazi/yazi.toml" ~/.config/yazi/yazi.toml
@@ -236,15 +224,6 @@ link "$DOTFILES_DIR/.claude/output-styles/15sai.md" ~/.claude/output-styles/15sa
 # 初回だけ配布し、以降は ./sync-settings.sh で実環境から dotfiles に取り込む。
 if [ ! -e ~/.claude/settings.json ]; then
     cp "$DOTFILES_DIR/.claude/settings.json" ~/.claude/settings.json
-fi
-
-# herdr の Claude integration: Claude Code の SessionStart hook でセッション ID を herdr に報告する。
-# herdr-annotate（Cmd+U）が「そのペインの Claude の返答」を特定するのに必要（無いと全体で最新の
-# transcript を拾って別セッションの返答が開く）。冪等。settings.json に hook を追記し、
-# hook 本体 ~/.claude/hooks/herdr-agent-state.sh は herdr が生成・管理する（dotfiles 管理外）。
-# 上の cp より後に置く。先に実行すると settings.json を作ってしまい、dotfiles の設定が配られない
-if command -v herdr >/dev/null 2>&1; then
-    herdr integration install claude >/dev/null || echo "herdr integration install claude に失敗しました"
 fi
 
 # skillsはディレクトリ全体をシンボリックリンク
