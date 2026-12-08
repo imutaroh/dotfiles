@@ -131,7 +131,8 @@ export default class Redpen extends View {
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
     // Whatever is typed is the comment of the selected block, saved at once
     this.input.on("change", (_e, cx) => { this.keep(); cx.notify(); });
-    // ⌘↵: this comment is done, go on to the next block (the input keeps the keyboard). Shift+⌘↵: send everything.
+    // ⌘↵: this comment is done; back to the list with the next block selected, so j/k move again
+    // (Enter or i there writes the next comment). Shift+⌘↵: send everything.
     // Plain Enter is a line break.
     // The input cannot be given a new value from inside its own event, so moving on waits for the next tick (todo).
     this.input.on("submit", (e, cx) => {
@@ -147,7 +148,7 @@ export default class Redpen extends View {
     cx.timer.every(60, (cx) => {
       const todo = this.todo;
       this.todo = null;
-      if (todo === "next") { this.step(1); this.input.focus(); cx.notify(); }
+      if (todo === "next") { this.step(1); this.typing = false; this.handle.focus(); cx.notify(); }
       if (todo === "send") this.send(cx);
       if (!this.reveals.length) return;
       this.scroll.scroll_to_item(this.reveals.shift());
@@ -502,7 +503,7 @@ export default class Redpen extends View {
   }
 
   hint() {
-    if (this.typing) return "⌘↵ next part · Tab / Shift+Tab next / previous part · Shift+⌘↵ send all · Esc back to the list";
+    if (this.typing) return "⌘↵ done (back to j/k) · Tab / Shift+Tab write on the next / previous part · Shift+⌘↵ send all · Esc back to the list";
     return "j/k move · [ ] reply · ^D/^U 5 parts · g/G first/last · Enter or i write · d delete · n latest · S or Shift+⌘↵ send all · q close (comments are kept)";
   }
 
