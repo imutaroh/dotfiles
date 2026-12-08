@@ -174,6 +174,18 @@ if [ -d "$BETTER_ALERTS/mods/better-alerts" ]; then
     "$BETTER_ALERTS/helper/build.sh" "$BETTER_ALERTS/mods/better-alerts/bin"
   fi
 fi
+# アプリ内ブラウザ（herdr-browser と mod の browser-pane / browser-link）は tanuuuuuuu/dotfiles のもの。
+# ライセンスが無く再配布できないので、このリポジトリには入れない。手元の checkout（imutaro-local ブランチ。
+# 置き場所と目印の色だけ変えてある）があるときだけリンクし、Electron を入れる。layouts/mine.json の browser 列が使う
+TANU="$HOME/repos/others/tanu-dotfiles"
+if [ -x "$TANU/herdr-browser/herdr-browser" ]; then
+  for mod in browser-pane browser-link; do
+    link "$TANU/.config/herdr-app/mods/$mod" ~/.config/herdr-app/mods/$mod
+  done
+  link "$TANU/herdr-browser/herdr-browser" ~/.local/bin/herdr-browser
+  [ -x "$TANU/herdr-browser/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" ] \
+    || (cd "$TANU/herdr-browser" && npm install && node node_modules/electron/install.js)
+fi
 
 # hunk は config.toml のみ管理（同ディレクトリの state.json は対象外）
 mkdir -p ~/.config/hunk

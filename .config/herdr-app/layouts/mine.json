@@ -134,6 +134,24 @@
               }
             },
             {
+              "id": "browser",
+              "type": "column",
+              "children": [
+                {
+                  "id": "browser-slot",
+                  "type": "block",
+                  "content": {
+                    "mod": "browser-pane"
+                  }
+                }
+              ],
+              "size": {
+                "weight": 2
+              },
+              "min": 320,
+              "hidden": true
+            },
+            {
               "id": "panel",
               "type": "column",
               "children": [
@@ -223,5 +241,8 @@
       "edge": "bottom",
       "align": "end"
     }
+  ],
+  "link_handlers": [
+    "browser-link"
   ]
 }
