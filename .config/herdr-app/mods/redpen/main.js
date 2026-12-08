@@ -1,33 +1,35 @@
 // Comment on Claude Code's replies, block by block, and send the comments back together.
-// It opens on the latest reply; [ and ] step through earlier ones. Unsent comments are kept as a draft
-// per reply (in shared state), so closing the pane, a new reply or a restart does not lose them.
-// While open it rereads the transcript every few seconds and follows a new reply when nothing is unsent.
 //
-// Opens in two steps (keys.json: "cmd-u": "mod.open:redpen"):
-//   1. mod.open starts it as an invisible 1px popup, which picks the target Claude.
-//   2. It opens itself as a pane to the right of that Claude and closes the popup.
-// If the tab already has the pane, it focuses that pane and reloads (no second pane).
+// Opens as a dialog over the window (keys.json: "cmd-u": "mod.open:redpen"), drawn like a chat app:
+// Claude's replies are bubbles on the left, your prompts are bubbles on the right, and each comment
+// you write appears on the right, under the block it answers. Everything works from the keyboard.
 //
 // Target: the focused Claude > the Claude last chosen in this tab > the first Claude in the tab.
 // A SessionStart hook stores the transcript path in the terminal label claude.transcript.
 // There is deliberately no fallback to "the newest transcript" when the label is missing:
 // that would silently open a different conversation.
+//
+// Unsent comments are kept as a draft per conversation (in shared state), so closing the dialog,
+// a new reply or a restart does not lose them. While open it rereads the transcript every few seconds.
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Textarea, TextareaState, TextView } from "gpui-base";
-import { appHome, closeOverlay, exec, focused, hc, nextCommand, notify, panes, props, run, shared, setShared, terminals, theme } from "herdr";
+import { appHome, checking, closeOverlay, exec, focused, hc, panes, props, run, shared, setShared, terminals, theme } from "herdr";
 
 const MOD = "redpen";
 const LAST = "redpen.last";
-const DRAFTS = "redpen.drafts"; // shared: { <reply id>: { comments: [[block, text], ...], overall } }, newest last
+const DRAFTS = "redpen.drafts"; // shared: { <transcript path>: { comments: [[row key, text], ...], overall } }, newest last
 const DRAFTS_KEPT = 30;
 const POLL_MS = 4000;
 const QUOTE_LINES = 5;
 const QUOTE_LINE_CHARS = 200;
 const PAGE_PX = 240;
 const LINE_PX = 22;
-const WRAP_CHARS = 30;
+const WRAP_CHARS = 40;
 const WHEEL_BLOCK_PX = 60;
+const PROMPT_CHARS = 600;
+const MINE = "#8cc27d";      // The colour of your own bubbles
+const MINE_TEXT = "#15171d";
 
 // Splits Markdown into commentable blocks: blank-line separated paragraphs, headings and
 // top-level list items. Code blocks and tables stay whole.
@@ -80,38 +82,47 @@ function quote(block) {
 }
 
 // The message sent to Claude. Comments follow the order of the blocks.
-// earlier: the reply is not the latest one, so say which reply the quotes come from.
-export function compose(blocks, comments, overall, earlier) {
-  const items = [...comments.keys()].sort((a, b) => a - b).map((i) => `${quote(blocks[i])}\n${comments.get(i)}`);
+// The message sent to Claude. picked is [{ text, comment }] in conversation order.
+export function compose(picked, overall) {
+  const items = picked.map((x) => `${quote(x.text)}\n${x.comment}`);
   if (!items.length && !overall) return "";
-  const head = earlier ? `Comments on an earlier reply of yours (${earlier}), not the latest one. Please address them.` : "Comments on your previous reply. Please address them.";
-  const parts = [head, ...items];
+  const parts = ["Comments on your replies (each quote is from one of them). Please address them.", ...items];
   if (overall) parts.push(`Overall comment:\n${overall}`);
   return parts.join("\n\n");
 }
 
+// The conversation as rows: one per prompt, one per block of a reply. Comments attach to block rows by key.
+export function rowsOf(items) {
+  const rows = [];
+  for (const item of items) {
+    if (item.role === "user") {
+      const text = item.text.length > PROMPT_CHARS ? `${item.text.slice(0, PROMPT_CHARS)}…` : item.text;
+      rows.push({ kind: "user", key: `u:${item.id}`, text, timestamp: item.timestamp });
+    } else {
+      splitBlocks(item.text).forEach((text, i) => rows.push({ kind: "block", key: `${item.id}:${i}`, reply: item.id, first: i === 0, text, timestamp: item.timestamp }));
+    }
+  }
+  return rows;
+}
+
+const clock = (timestamp) => {
+  const d = timestamp ? new Date(timestamp) : null;
+  return d && !Number.isNaN(d.getTime()) ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "";
+};
+
 export default class Redpen extends View {
   init(_props, cx) {
-    const p = props() ?? {};
-    this.launcher = Boolean(p.overlay && !p.terminal);
-    if (this.launcher) {
-      this.launch(p);
-      return;
-    }
-    this.terminal = p.terminal;
-    this.replies = [];
-    this.index = 0;
-    this.blocks = [];
-    this.comments = new Map();
-    this.active = null;
-    this.cursor = 0;
+    this.rows = [];
+    this.comments = new Map(); // row key -> comment
+    this.active = null;        // row key being commented
+    this.cursor = 0;           // index into rows (always a block row once loaded)
     this.top = 0;
     this.offset = 0;
     this.viewId = 0;
     this.wheelDown = 0;
     this.wheelUp = 0;
     this.handle = cx.focus_handle();
-    this.comment = TextareaState.new({ placeholder: "Comment on this block", rows: 3 });
+    this.comment = TextareaState.new({ placeholder: "Comment on this part", rows: 2 });
     this.overall = TextareaState.new({ placeholder: "Overall comment (optional)", rows: 2 });
     this.comment.on("focus", (_e, cx) => { this.commentFocused = true; cx.notify(); });
     this.comment.on("blur", (_e, cx) => { this.commentFocused = false; cx.notify(); });
@@ -120,72 +131,46 @@ export default class Redpen extends View {
     this.overall.on("change", (_e, cx) => { this.persist(); cx.notify(); });
     this.comment.on("submit", (e, cx) => { if (e.secondary) { this.save(); cx.notify(); } });
     this.overall.on("submit", (e, cx) => { if (e.secondary) this.send(cx); });
-    cx.spawn(async (cx) => {
-      for (;;) {
-        const command = await nextCommand();
-        if (command === "reload") {
-          this.load(cx);
-          this.takeKeyboard();
-        }
-        cx.notify();
-      }
-    });
+    if (checking()) return;
+    this.pick();
     this.load(cx);
     // Follow the conversation while open (quietly: no loading state, errors keep what is shown).
     cx.timer.every(POLL_MS, (cx) => { if (!this.loading && !this.error) this.load(cx, true); });
-    cx.timer.after(100, () => this.takeKeyboard());
-    // Take the keyboard when focus comes back to this pane (e.g. pane.go from a keybinding).
-    // Only at the moment it arrives: taking it constantly would steal input from pickers opened above.
-    cx.timer.every(150, () => {
-      const f = focused();
-      const own = panes().find((x) => x.mod === MOD && x.tab === props()?.tab);
-      const here = Boolean(own && f?.pane === own.pane);
-      if (here && !this.wasHere) this.takeKeyboard();
-      this.wasHere = here;
-    });
+    // The app takes the keyboard back right after a dialog opens, so ask again a little later.
+    this.handle.focus();
+    cx.timer.after(150, () => this.takeKeyboard());
+    cx.timer.after(600, () => this.takeKeyboard());
   }
 
   takeKeyboard() {
     if (this.active !== null) this.comment.focus();
-    else this.handle.focus();
+    else if (!this.overallFocused) this.handle.focus();
   }
 
-  // ─── Launch (the invisible popup) ───
-
-  launch(p) {
+  // Chooses the Claude to talk to and remembers it for this tab.
+  pick() {
     const f = focused();
     const here = panes().filter((x) => x.tab === f?.tab);
     const claudes = here.filter((x) => x.terminal && (x.app === "claude-code" || x.program?.key === "claude"));
     const saved = (shared(LAST) ?? {})[f?.tab];
     const chosen = claudes.find((x) => x.pane === f?.pane) ?? claudes.find((x) => x.terminal === saved) ?? claudes[0];
-    closeOverlay(p.overlay);
-    if (!chosen) {
-      notify({ title: "No Claude Code in this tab", level: "warning", timeout: 4000 });
-      return;
-    }
+    this.terminal = chosen?.terminal ?? null;
+    if (!chosen) return;
     const tabs = new Set(panes().map((x) => x.tab));
     const kept = Object.entries(shared(LAST) ?? {}).filter(([tab]) => tabs.has(tab));
     setShared(LAST, { ...Object.fromEntries(kept), [f.tab]: chosen.terminal });
-    const open = here.find((x) => x.mod === MOD);
-    if (open) {
-      run("pane.focus", { pane: open.pane });
-      run(`${MOD}.reload`);
-    } else {
-      run("pane.split", { direction: "right", pane: chosen.pane, mod: MOD, props: { terminal: chosen.terminal, tab: f.tab } });
-    }
   }
 
-  // ─── Loading the reply ───
+  // ─── Loading the conversation ───
 
   load(cx, quiet) {
-    this.terminal = (shared(LAST) ?? {})[props()?.tab] ?? this.terminal;
     if (this.polling) return;
     this.polling = true;
     if (!quiet) this.loading = true;
     cx.spawn(async (cx) => {
       let changed = !quiet;
       try {
-        const got = await this.fetchReply();
+        const got = await this.fetch();
         if (got.error) {
           if (!quiet) this.error = got.error;
         } else {
@@ -202,8 +187,8 @@ export default class Redpen extends View {
     });
   }
 
-  async fetchReply() {
-    if (!this.terminal) return { error: "No target Claude was specified." };
+  async fetch() {
+    if (!this.terminal) return { error: "No Claude Code in this tab." };
     const got = await hc(["get", this.terminal, "--json"]);
     if (got.code !== 0) return { error: `Terminal ${this.terminal} not found. Claude may have exited.` };
     const path = JSON.parse(got.stdout).labels?.["claude.transcript"];
@@ -215,79 +200,73 @@ export default class Redpen extends View {
       return { error: `Transcript not found: ${path}\nClaude has not replied yet, or it inherited CLAUDE_CODE_CHILD_SESSION and is not saving transcripts. Start Claude in a new tab.` };
     }
     if (r.code !== 0) return { error: r.stderr || "Could not read the transcript." };
-    const replies = JSON.parse(r.stdout).replies ?? [];
-    return replies.length ? { replies } : { error: "No reply yet." };
+    const items = JSON.parse(r.stdout).items ?? [];
+    return items.some((x) => x.role === "assistant") ? { items, path } : { error: "No reply yet." };
   }
 
-  // Takes a fresh list of replies. Returns whether anything shown changed.
-  apply({ replies }) {
-    const latest = replies[replies.length - 1];
-    const wasLatest = this.replies[this.replies.length - 1];
-    const onLatest = !this.replyId || this.replyId === wasLatest?.id;
-    const before = `${this.replies.length}|${wasLatest?.id}|${wasLatest?.text.length}|${this.incoming}`;
-    this.replies = replies;
-    if (latest.id !== wasLatest?.id || !this.replyId) {
-      // A new reply. Follow it unless something is being written here or an earlier reply is open.
-      if (onLatest && !this.dirty()) this.show(replies.length - 1);
-      else this.incoming = true;
-    } else if (onLatest && latest.text.length !== wasLatest.text.length && !this.dirty()) {
-      this.show(replies.length - 1); // The same reply grew (it was still being written)
+  // Takes a fresh conversation. Returns whether anything shown changed.
+  apply({ items, path }) {
+    const last = items[items.length - 1];
+    const sign = `${path}|${items.length}|${last.id}|${last.text.length}`;
+    if (sign === this.sign) return false;
+    this.sign = sign;
+    const rows = rowsOf(items);
+    const latest = [...rows].reverse().find((x) => x.kind === "block")?.reply;
+    const first = this.path !== path;
+    const here = this.rows[this.cursor];
+    const follow = first || (here?.reply === this.latest && !this.dirty());
+    this.rows = rows;
+    if (first) {
+      this.path = null; // No persist() while the draft is being put back
+      const draft = (shared(DRAFTS) ?? {})[path] ?? {};
+      this.comments = new Map(draft.comments ?? []);
+      this.overall.set_value(draft.overall ?? "");
+      this.path = path;
+      this.active = null;
     }
-    const at = replies.findIndex((x) => x.id === this.replyId);
-    if (at < 0) this.show(replies.length - 1); // The open reply fell out of the list
-    else this.index = at;
-    if (this.index === replies.length - 1) this.incoming = false;
-    const now = replies[replies.length - 1];
-    return before !== `${replies.length}|${now.id}|${now.text.length}|${this.incoming}`;
+    if (follow || !here) {
+      this.toLatest(latest);
+    } else {
+      // Stay on the same block: the rows above it may have grown
+      const at = rows.findIndex((x) => x.key === here.key);
+      if (at < 0) this.toLatest(latest);
+      else { this.top = Math.max(0, this.top + at - this.cursor); this.cursor = at; }
+      if (latest !== this.latest) this.incoming = true;
+    }
+    this.latest = latest;
+    return true;
+  }
+
+  toLatest(latest) {
+    const at = this.rows.findIndex((x) => x.kind === "block" && x.reply === latest);
+    this.cursor = Math.max(0, at);
+    this.incoming = false;
+    this.reveal();
   }
 
   dirty() {
     return this.comments.size > 0 || this.active !== null || Boolean(this.overall.value().trim());
   }
 
-  // Opens reply number i with its draft, if it has one.
-  show(i) {
-    const reply = this.replies[i];
-    if (!reply) return;
-    this.commit();
-    this.index = i;
-    this.replyId = null; // No persist() while the fields below are being replaced
-    this.blocks = splitBlocks(reply.text);
-    const draft = (shared(DRAFTS) ?? {})[reply.id] ?? {};
-    this.comments = new Map((draft.comments ?? []).filter(([n]) => n < this.blocks.length));
-    this.overall.set_value(draft.overall ?? "");
-    this.replyId = reply.id;
-    this.active = null;
-    if (i === this.replies.length - 1) this.incoming = false;
-    this.sendError = null;
-    this.cursor = 0;
-    this.reveal();
-  }
-
-  // Saves the open reply's unsent comments, or forgets them when there are none. Keeps the newest DRAFTS_KEPT.
+  // Saves the unsent comments of this conversation, or forgets them when there are none. Keeps the newest DRAFTS_KEPT.
   persist() {
-    if (!this.replyId) return;
+    if (!this.path) return;
     const all = { ...(shared(DRAFTS) ?? {}) };
-    delete all[this.replyId];
+    delete all[this.path];
     const overall = this.overall.value();
-    if (this.comments.size || overall.trim()) all[this.replyId] = { comments: [...this.comments], overall };
+    if (this.comments.size || overall.trim()) all[this.path] = { comments: [...this.comments], overall };
     const ids = Object.keys(all);
     for (const old of ids.slice(0, Math.max(0, ids.length - DRAFTS_KEPT))) delete all[old];
     setShared(DRAFTS, all);
   }
 
-  // The time of a reply as HH:MM (local).
-  time(reply) {
-    const d = reply?.timestamp ? new Date(reply.timestamp) : null;
-    return d && !Number.isNaN(d.getTime()) ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "";
-  }
-
   // ─── Keyboard movement ───
   // A plain div cannot be scrolled from code, and list() cannot hold text inputs or handlers
-  // inside its rows. So "scrolling" is drawing from the block just before the selected one.
+  // inside its rows. So "scrolling" is drawing from the row just before the selected one.
   // A new viewId makes a new scroll area, which also resets any position set with the mouse.
 
   reveal() {
+    // Show the prompt or block before the selected one too, for context
     this.top = Math.max(0, this.cursor - 1);
     this.offset = 0;
     this.viewId++;
@@ -295,8 +274,31 @@ export default class Redpen extends View {
     this.wheelUp = 0;
   }
 
-  move(to) {
-    this.cursor = Math.max(0, Math.min(this.blocks.length - 1, to));
+  // Moves the selection to the next block row in a direction (prompts are skipped).
+  step(direction) {
+    for (let i = this.cursor + direction; i >= 0 && i < this.rows.length; i += direction) {
+      if (this.rows[i].kind === "block") { this.cursor = i; break; }
+    }
+    this.reveal();
+  }
+
+  // Jumps to the first block of the previous or next reply.
+  reply(direction) {
+    const now = this.rows[this.cursor]?.reply;
+    for (let i = this.cursor + direction; i >= 0 && i < this.rows.length; i += direction) {
+      const x = this.rows[i];
+      if (x.kind !== "block" || x.reply === now) continue;
+      let at = i;
+      while (at > 0 && this.rows[at - 1].kind === "block" && this.rows[at - 1].reply === x.reply) at--;
+      this.cursor = at;
+      break;
+    }
+    this.reveal();
+  }
+
+  edge(end) {
+    const blocks = this.rows.map((x, i) => (x.kind === "block" ? i : -1)).filter((i) => i >= 0);
+    if (blocks.length) this.cursor = end ? blocks[blocks.length - 1] : blocks[0];
     this.reveal();
   }
 
@@ -306,14 +308,14 @@ export default class Redpen extends View {
     if (direction < 0 && this.offset === 0) {
       this.top = Math.max(0, this.top - 1);
     } else {
-      const lines = this.blocks.slice(this.top).flatMap((b) => b.split("\n")).reduce((n, line) => n + 1 + Math.floor(line.length / WRAP_CHARS), 0);
+      const lines = this.rows.slice(this.top).flatMap((x) => x.text.split("\n")).reduce((n, line) => n + 1 + Math.floor(line.length / WRAP_CHARS), 0);
       const limit = Math.max(0, lines * LINE_PX - PAGE_PX);
       this.offset = Math.max(0, Math.min(limit, this.offset + direction * PAGE_PX));
     }
     this.viewId++;
   }
 
-  // Lets the wheel reach earlier blocks after moving ahead with the keyboard.
+  // Lets the wheel reach earlier rows after moving ahead with the keyboard.
   // The scroll position cannot be read, so it counts how far the wheel went down to tell whether it is at the top.
   wheel(e, cx) {
     if (e.delta.y < 0) {
@@ -336,8 +338,8 @@ export default class Redpen extends View {
   edit(i) {
     this.commit();
     this.cursor = i;
-    this.active = i;
-    this.comment.set_value(this.comments.get(i) ?? "");
+    this.active = this.rows[i].key;
+    this.comment.set_value(this.comments.get(this.active) ?? "");
     this.comment.focus();
   }
 
@@ -362,9 +364,9 @@ export default class Redpen extends View {
     this.handle.focus();
   }
 
-  remove(i) {
-    this.comments.delete(i);
-    if (this.active === i) this.active = null;
+  remove(key) {
+    this.comments.delete(key);
+    if (this.active === key) this.active = null;
     this.persist();
     this.handle.focus();
   }
@@ -373,8 +375,8 @@ export default class Redpen extends View {
 
   send(cx) {
     this.commit();
-    const earlier = this.index < this.replies.length - 1 ? `sent at ${this.time(this.replies[this.index])}` : null;
-    const text = compose(this.blocks, this.comments, this.overall.value().trim(), earlier);
+    const picked = this.rows.filter((x) => this.comments.has(x.key)).map((x) => ({ text: x.text, comment: this.comments.get(x.key) }));
+    const text = compose(picked, this.overall.value().trim());
     if (!text || this.sending) return;
     this.sending = true;
     this.sendError = null;
@@ -395,16 +397,12 @@ export default class Redpen extends View {
     });
   }
 
-  leave() {
-    const own = panes().find((x) => x.mod === MOD && x.tab === props()?.tab);
-    if (own) run("pane.close", { pane: own.pane });
-    run("pane.focus", { terminal: this.terminal });
-  }
-
   // Unsent comments stay as a draft, so closing needs no confirmation.
-  quit() {
+  leave() {
     this.commit();
-    this.leave();
+    const overlay = props()?.overlay;
+    if (overlay) closeOverlay(overlay);
+    if (this.terminal) run("pane.focus", { terminal: this.terminal });
   }
 
   key(e, cx) {
@@ -424,32 +422,31 @@ export default class Redpen extends View {
       cx.notify();
       return;
     }
-    const action = this.keyAction(k, cx);
-    if (!action) return;
+    if (!this.keyAction(k, cx)) return;
     cx.stop_propagation();
     cx.notify();
   }
 
   // Returns the key it acted on, or null when unbound (the key goes on to the app).
   keyAction(k, cx) {
-    const has = this.blocks.length > 0 && !this.error;
+    const has = this.rows.length > 0 && !this.error;
     switch (k) {
-      case "j": case "down": if (has) this.move(this.cursor + 1); return "j";
-      case "k": case "up": if (has) this.move(this.cursor - 1); return "k";
-      case "g": if (has) this.move(0); return "g";
-      case "shift-g": if (has) this.move(this.blocks.length - 1); return "G";
+      case "j": case "down": if (has) this.step(1); return "j";
+      case "k": case "up": if (has) this.step(-1); return "k";
+      case "g": if (has) this.edge(false); return "g";
+      case "shift-g": if (has) this.edge(true); return "G";
+      case "[": if (has) this.reply(-1); return "[";
+      case "]": if (has) this.reply(1); return "]";
       case "ctrl-d": if (has) this.page(1); return "ctrl-d";
       case "ctrl-u": if (has) this.page(-1); return "ctrl-u";
       case "enter": case "i": case "c":
         if (has) { this.reveal(); this.edit(this.cursor); }
         return "enter";
-      case "d": case "x": if (has) this.remove(this.cursor); return "d";
+      case "d": case "x": if (has) this.remove(this.rows[this.cursor].key); return "d";
       case "a": this.overall.focus(); return "a";
       case "r": if (!this.loading) this.load(cx); return "r";
-      case "n": if (this.incoming) this.show(this.replies.length - 1); return "n";
-      case "[": if (has && this.index > 0) this.show(this.index - 1); return "[";
-      case "]": if (has && this.index < this.replies.length - 1) this.show(this.index + 1); return "]";
-      case "q": this.quit(); return "q";
+      case "n": if (has) this.toLatest(this.latest); return "n";
+      case "q": case "escape": this.leave(); return "q";
       default: return null;
     }
   }
@@ -457,82 +454,120 @@ export default class Redpen extends View {
   // ─── Rendering ───
 
   button(t, id, text, primary, enabled, action) {
-    return h_flex().id(id).flex_none().h(28).px(12).items_center().rounded(7)
-      .border_1().border_color(primary ? t.solid : t.input).bg(primary ? t.solid : t.raised)
-      .text_color(primary ? t.solid_foreground : t.foreground).text_size(12).font_medium()
+    return h_flex().id(id).flex_none().h(28).px(12).items_center().rounded(14)
+      .border_1().border_color(primary ? MINE : t.input).bg(primary ? MINE : t.raised)
+      .text_color(primary ? MINE_TEXT : t.foreground).text_size(12).font_medium()
       .when(!enabled, (el) => el.opacity(0.45))
       .when(enabled, (el) => el.cursor_pointer().hover((s) => s.opacity(0.88)).on_click(action))
       .child(text);
   }
 
   textarea(t, state, focused) {
-    return Textarea.new(state).w_full().px(10).py(7).rounded(7).border_1()
-      .border_color(focused ? t.accent : t.input).bg(t.surface).text_size(13).text_color(t.foreground);
+    return Textarea.new(state).w_full().px(12).py(8).rounded(14).border_1()
+      .border_color(focused ? MINE : t.input).bg(t.surface).text_size(13).text_color(t.foreground);
   }
 
-  row(t, block, i) {
-    const comment = this.comments.get(i), editing = this.active === i, current = this.cursor === i;
-    return v_flex().flex_none().w_full().gap(4)
-      .child(div().id(`redpen-block-${i}`).w_full().px(10).py(5).rounded(6).cursor_pointer()
-        .border_l(2).border_color(comment || editing || current ? t.accent : t.background)
-        .when(editing || current, (el) => el.bg(t.selected))
-        .hover((s) => s.bg(t.hover))
-        .on_click((_e, cx) => { this.edit(i); cx.notify(); })
-        // Don't load remote images from a reply: just showing it must not reach the network.
-        .child(TextView.markdown(`redpen-md-${this.replyId}-${i}`, block.replace(/!\[([^\]]*)\]\(\s*<?https?:[^)]*\)/gi, "[image: $1]")).selectable(false)))
-      .when(editing, (el) => el.child(v_flex().pl(12).pr(2).pb(6).gap(6)
-        .child(this.textarea(t, this.comment, this.commentFocused))
-        .child(h_flex().gap(6).justify_end().items_center()
-          .child(div().flex_1().text_size(11).text_color(t.dim).child("⌘↵ save / Esc cancel"))
-          .when(Boolean(comment), (el) => el.child(this.button(t, "redpen-remove", "Delete", false, true, (_e, cx) => { this.remove(i); cx.notify(); })))
-          .child(this.button(t, "redpen-add", "Save", true, true, (_e, cx) => { this.save(); cx.notify(); })))))
-      .when(!editing && Boolean(comment), (el) => el.child(div().id(`redpen-comment-${i}`).ml(12).mr(2).mb(6).px(10).py(7).rounded(7).cursor_pointer()
-        .bg(t.raised).border_1().border_color(t.border).text_size(13).text_color(t.foreground)
-        .hover((s) => s.bg(t.hover))
-        .on_click((_e, cx) => { this.edit(i); cx.notify(); })
-        .children(comment.split("\n").map((line) => div().child(line || " ")))));
+  // One block of a reply, inside Claude's bubble.
+  block(t, x, i) {
+    const current = this.cursor === i, marked = this.comments.has(x.key) || this.active === x.key;
+    return div().id(`redpen-block-${i}`).w_full().px(10).py(4).rounded(8).cursor_pointer()
+      .border_l(2).border_color(current ? t.accent : marked ? MINE : "#00000000")
+      .when(current, (el) => el.bg(t.selected))
+      .hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => { this.edit(i); cx.notify(); })
+      // Don't load remote images from a reply: just showing it must not reach the network.
+      .child(TextView.markdown(`redpen-md-${x.key}`, x.text.replace(/!\[([^\]]*)\]\(\s*<?https?:[^)]*\)/gi, "[image: $1]")).selectable(false));
+  }
+
+  // Your side of the chat: a bubble on the right. sent: a prompt already in the conversation; otherwise a comment not sent yet.
+  right(t, id, body, sent, action) {
+    const bubble = v_flex().id(id).px(12).py(8).gap(2).rounded(14).text_size(13)
+      .when(sent, (el) => el.bg(MINE).text_color(MINE_TEXT))
+      .when(!sent, (el) => el.bg(MINE + "2e").border_1().border_color(MINE).text_color(t.foreground))
+      .when(Boolean(action), (el) => el.cursor_pointer().hover((s) => s.opacity(0.88)).on_click(action))
+      .when(!sent, (el) => el.child(div().text_size(10.5).font_semibold().text_color(MINE).child("not sent yet")))
+      .children(body.split("\n").map((line) => div().child(line || " ")));
+    return h_flex().w_full().flex_none().pl(120).justify_end().child(bubble);
+  }
+
+  // The rows from top down, grouped the way a chat shows them: consecutive blocks of a reply share a bubble,
+  // and a comment (or the box to write one) breaks the bubble and sits on the right under its block.
+  chat(t) {
+    const out = [];
+    let bubble = null, reply = null;
+    const close = () => {
+      if (bubble) out.push(h_flex().w_full().flex_none().pr(72).child(bubble));
+      bubble = null;
+    };
+    this.rows.slice(this.top).forEach((x, n) => {
+      const i = this.top + n;
+      if (x.kind === "user") {
+        close();
+        reply = null;
+        out.push(this.right(t, `redpen-prompt-${i}`, x.text, true, null));
+        return;
+      }
+      if (x.reply !== reply) {
+        close();
+        reply = x.reply;
+        out.push(div().flex_none().pl(6).pt(6).text_size(10.5).text_color(t.dim).child(`Claude · ${clock(x.timestamp)}`));
+      }
+      bubble = bubble ?? v_flex().flex_1().min_w_0().p(4).gap(1).rounded(14).bg(t.raised).border_1().border_color(t.border);
+      bubble = bubble.child(this.block(t, x, i));
+      if (this.active === x.key) {
+        close();
+        out.push(h_flex().w_full().flex_none().pl(120).child(v_flex().flex_1().min_w_0().gap(6)
+          .child(this.textarea(t, this.comment, this.commentFocused))
+          .child(h_flex().gap(6).justify_end().items_center()
+            .child(div().flex_1().text_size(11).text_color(t.dim).child("⌘↵ save · Esc cancel"))
+            .when(this.comments.has(x.key), (el) => el.child(this.button(t, "redpen-remove", "Delete", false, true, (_e, cx) => { this.remove(x.key); cx.notify(); })))
+            .child(this.button(t, "redpen-add", "Save", true, true, (_e, cx) => { this.save(); cx.notify(); })))));
+      } else if (this.comments.has(x.key)) {
+        close();
+        out.push(this.right(t, `redpen-comment-${i}`, this.comments.get(x.key), false, (_e, cx) => { this.edit(i); cx.notify(); }));
+      }
+    });
+    close();
+    return out;
   }
 
   hint() {
     if (this.active !== null) return "⌘↵ save · Esc cancel";
-    if (this.overallFocused) return "⌘↵ send · Esc back to list";
-    return "j/k move · g/G top/bottom · ^D/^U read long blocks · Enter comment · d delete · a overall · [ ] earlier/later reply · r reload · q close (drafts are kept)";
+    if (this.overallFocused) return "⌘↵ send · Esc back to the chat";
+    return "j/k move · [ ] reply · g/G first/last · ^D/^U long blocks · Enter comment · d delete · a overall · n latest · ⌘↵ send · q close (drafts are kept)";
   }
 
   render() {
     const t = theme();
-    if (this.launcher) return div();
     const state = terminals().find((x) => x.address === this.terminal)?.status;
-    const title = panes().find((x) => x.terminal === this.terminal)?.title ?? this.terminal;
-    const count = this.comments.size + (this.active !== null ? 1 : 0);
-    const earlier = this.index < this.replies.length - 1;
+    const title = panes().find((x) => x.terminal === this.terminal)?.title ?? this.terminal ?? "";
+    const count = this.comments.size + (this.active !== null && !this.comments.has(this.active) ? 1 : 0);
     const canSend = !this.sending && !this.error && (count > 0 || Boolean(this.overall.value().trim()));
+    const blocks = this.rows.filter((x) => x.kind === "block").length;
+    const at = this.rows.slice(0, this.cursor + 1).filter((x) => x.kind === "block").length;
     return v_flex().id("redpen-root").track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
-      .size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13)
-      .child(h_flex().flex_none().h(38).px(14).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().flex_none().font_semibold().child("Redpen"))
-        .child(div().flex_1().truncate().text_size(12).text_color(t.dim).child(`${title} (${this.terminal})`))
-        .when(this.replies.length > 0, (el) => el.child(div().flex_none().px(8).h(22).flex().items_center().rounded(6).text_size(11.5)
-          .bg(earlier ? t.accent + "24" : t.raised).text_color(earlier ? t.accent : t.muted)
-          .child(`${earlier ? "earlier reply" : "latest reply"} ${this.index + 1}/${this.replies.length} · ${this.time(this.replies[this.index])}`)))
+      .size_full().min_h(0).bg(t.popover).text_color(t.foreground).text_size(13)
+      .child(h_flex().flex_none().h(44).px(16).gap(10).items_center().border_b(1).border_color(t.border)
+        .child(div().size(10).flex_none().rounded(5).bg(state === "working" ? t.working : MINE))
+        .child(div().flex_none().font_semibold().text_size(14).child("Redpen"))
+        .child(div().flex_1().truncate().text_size(12).text_color(t.dim).child(title))
         .child(this.button(t, "redpen-reload", "Reload", false, !this.loading, (_e, cx) => { this.load(cx); cx.notify(); })))
-      .when(state === "working", (el) => el.child(div().flex_none().px(14).py(6).bg(t.raised).text_size(12).text_color(t.working)
-        .child("Claude is working. This may be a partial reply.")))
-      .when(Boolean(this.incoming), (el) => el.child(h_flex().flex_none().px(14).py(6).gap(8).items_center().bg(t.raised)
-        .child(div().flex_1().text_size(12).text_color(t.muted).child("A new reply is available. Press n to open it; the comments here stay as a draft."))
-        .child(this.button(t, "redpen-switch", "Open", false, true, (_e, cx) => { this.show(this.replies.length - 1); cx.notify(); }))))
+      .when(state === "working", (el) => el.child(div().flex_none().px(16).py(6).bg(t.raised).text_size(12).text_color(t.working)
+        .child("Claude is working. The last reply may be partial.")))
+      .when(Boolean(this.incoming), (el) => el.child(h_flex().flex_none().px(16).py(6).gap(8).items_center().bg(t.raised)
+        .child(div().flex_1().text_size(12).text_color(t.muted).child("A new reply arrived. Press n to go to it; the comments here stay."))
+        .child(this.button(t, "redpen-latest", "Latest", false, true, (_e, cx) => { this.toLatest(this.latest); cx.notify(); }))))
       .when(Boolean(this.error), (el) => el.child(v_flex().flex_1().min_h(0).p(16).gap(4).text_size(13).text_color(t.muted)
         .children(this.error.split("\n").map((line) => div().child(line)))))
-      .when(!this.error, (el) => el.child(v_flex().id(`redpen-list-${this.viewId}`).flex_1().flex_shrink(1).min_h(0).overflow_y_scrollbar().px(8).py(8)
+      .when(!this.error, (el) => el.child(v_flex().id(`redpen-list-${this.viewId}`).flex_1().flex_shrink(1).min_h(0).overflow_y_scrollbar().px(14).py(10)
         .on_scroll_wheel((e, cx) => this.wheel(e, cx))
-        .child(v_flex().flex_none().w_full().gap(2).mt(-this.offset)
-          .children(this.blocks.slice(this.top).map((block, i) => this.row(t, block, this.top + i))))))
-      .child(v_flex().flex_none().px(14).py(10).gap(8).border_t(1).border_color(t.border)
+        .child(v_flex().flex_none().w_full().gap(8).mt(-this.offset).children(this.chat(t)))))
+      .child(v_flex().flex_none().px(16).py(10).gap(8).border_t(1).border_color(t.border)
         .child(this.textarea(t, this.overall, this.overallFocused))
         .when(Boolean(this.sendError), (el) => el.child(div().text_size(12).text_color(t.blocked).child(this.sendError)))
         .child(div().text_size(11).text_color(t.dim).child(this.hint()))
         .child(h_flex().gap(8).items_center()
-          .child(div().flex_1().text_size(12).text_color(t.dim).child(`${this.blocks.length ? this.cursor + 1 : 0} / ${this.blocks.length} · ${count} comment${count === 1 ? "" : "s"}`))
+          .child(div().flex_1().text_size(12).text_color(t.dim).child(`${at} / ${blocks} · ${count} comment${count === 1 ? "" : "s"}`))
           .child(this.button(t, "redpen-send", this.sending ? "Sending…" : "Send to Claude ⌘↵", true, canSend, (_e, cx) => { this.send(cx); cx.notify(); }))));
   }
 }

@@ -1,5 +1,5 @@
 {
   "place": "none",
   "title": "Redpen",
-  "overlay": { "kind": "popup", "width": 1, "height": 1, "frame": "none" }
+  "overlay": { "kind": "dialog", "width": 920, "height": 0.9 }
 }
