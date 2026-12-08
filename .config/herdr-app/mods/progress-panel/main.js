@@ -1,5 +1,7 @@
-// サイドバーの一覧。フォーカス中のペインの Claude Code セッションについて、タスクを全件並べる。
-// ペインの見出し（pane-progress）は 1 行の要約で、全体像はこちらで見る。
+// サイドバーの枠。フォーカス中のペインの Claude Code セッションについて、会話の要約（依頼・いま・次）と、
+// あなたが最後に送った文を出す。タスクがあれば、その下に全件並べる。
+// 要約は Stop フック（.claude/hooks/session-summary.sh）が Haiku に作らせて
+// ~/.claude/state/session-summary/<セッション ID>.json に置いたもの。返答が終わってから数秒遅れて変わる。
 //
 // データの経路は pane-progress と同じ: 端末の foreground.pid → ~/.claude/sessions/<pid>.json →
 // ~/.claude/tasks/session-<先頭 8 文字>/。どれも Claude Code の内部形式で、更新で変わることがある。
@@ -47,7 +49,12 @@ async function load(p) {
   const pid = entry?.foreground?.pid;
   const session = pid ? await readTextFile(`${home()}/.claude/sessions/${pid}.json`).catch(() => null) : null;
   const id = session ? JSON.parse(session).sessionId : null;
-  return { pane: p.pane, msg, tasks: id ? await readTasks(id) : [] };
+  let summary = null;
+  if (id) {
+    const text = await readTextFile(`${home()}/.claude/state/session-summary/${id}.json`).catch(() => null);
+    try { summary = text ? JSON.parse(text) : null; } catch {}
+  }
+  return { pane: p.pane, msg, summary, tasks: id ? await readTasks(id) : [] };
 }
 
 export default class ProgressPanel extends View {
@@ -91,8 +98,20 @@ export default class ProgressPanel extends View {
       .child(div().flex_1().min_w_0().when(active, (el) => el.font_medium()).child(x.subject ?? ""));
   }
 
+  // 要約の 1 行。「依頼: …」の見出し語だけ色を変え、本文は折り返す。
+  line(t, text, i) {
+    const at = text.indexOf(": ");
+    const label = at > 0 ? text.slice(0, at) : "";
+    const body = at > 0 ? text.slice(at + 2) : text;
+    return v_flex().id(`summary-line-${i}`).w_full().flex_none().px(6).pb(7).gap(1)
+      .child(div().text_size(10.5).text_color(label === "次" ? t.accent : t.dim).child(label))
+      .child(div().w_full().text_size(12.5).text_color(t.foreground).child(body));
+  }
+
   render() {
     const t = theme();
+    const summary = this.data?.summary;
+    const lines = summary?.lines ?? [];
     const tasks = this.data?.tasks ?? [];
     const p = this.data ? panes().find((x) => x.pane === this.data.pane) : null;
     const done = tasks.filter((x) => x.status === "completed").length;
@@ -107,18 +126,22 @@ export default class ProgressPanel extends View {
         }
       })
       .child(h_flex().h(31).flex_none().w_full().pl(16).pr(14).items_center().justify_between().text_size(11.5).text_color(t.dim)
-        .when(!collapsed, (el) => el.child("Progress"))
+        .when(!collapsed, (el) => el.child("Session"))
         .when(total > 0, (el) => el.child(div().font_medium().text_color(t.muted).child(`${done}/${total}`))))
       .when(!collapsed, (el) => el.child(
         v_flex().id("progress-rows").flex_1().min_h(0).w_full().px(10).pb(8).gap(1).overflow_y_scrollbar()
-          .when(Boolean(p), (el) => el.child(div().w_full().flex_none().px(6).pb(5).truncate().text_size(11.5).text_color(t.muted).child(clean(p.title) || p.program?.name || "")))
+          .when(Boolean(p), (el) => el.child(div().w_full().flex_none().px(6).pb(8).text_size(13).font_medium().text_color(t.foreground).child(summary?.title || clean(p.title) || p.program?.name || "")))
+          .children(lines.map((x, i) => this.line(t, x, i)))
+          .when(Boolean(summary?.lastPrompt), (el) => el.child(v_flex().w_full().flex_none().px(6).pb(7).gap(1)
+            .child(div().text_size(10.5).text_color(t.dim).child("最後に送った文"))
+            .child(div().w_full().text_size(12).text_color(t.muted).child(summary.lastPrompt.length > 120 ? summary.lastPrompt.slice(0, 120) + "…" : summary.lastPrompt))))
           .when(total > 0, (el) => el
             .child(div().flex_none().px(6).pb(7).w_full()
               .child(h_flex().w_full().h(4).rounded(2).overflow_hidden().bg(t.border)
                 .child(div().h(4).flex_grow(done).bg(t.accent))
                 .child(div().h(4).flex_grow(total - done))))
             .children(tasks.map((x) => this.row(t, x))))
-          .when(total === 0 && !msg, (el) => el.child(div().flex_none().px(6).text_size(12).text_color(t.dim).child("No tasks")))
+          .when(total === 0 && !msg && !summary, (el) => el.child(div().flex_none().px(6).text_size(12).text_color(t.dim).child("要約はまだありません（返答が 1 回終わると出ます）")))
           .when(Boolean(msg), (el) => el.child(div().w_full().flex_none().px(6).pt(6).truncate().text_size(11.5).text_color(t.dim).child(msg)))));
   }
 }

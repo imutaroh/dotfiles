@@ -14,6 +14,7 @@ Claude Code のユーザーレベル設定。`setup.sh` が項目ごとに `~/.c
 ├── hooks/
 │   ├── play-sound.sh              # 確認要求時・完了時の効果音
 │   ├── log-session-stop.sh        # Stop の観察ログ（止めない）
+│   ├── session-summary.sh         # Stop で会話の要約を作る（Herdr のサイドバー用）
 │   └── block-main-edit.sh         # main / master の作業ツリーでの Edit / Write を止める
 ├── scripts/
 │   └── hc-label-claude-session.sh  # 会話ログの場所を Herdr の端末ラベルに入れる
@@ -53,6 +54,7 @@ Claude Code の動作設定。主な項目は `permissions`（自動許可と拒
 |----------|------|
 | `play-sound.sh` | 確認要求時（`PermissionRequest`）と完了時（`Stop`）の効果音 |
 | `log-session-stop.sh` | `Stop` の観察ログ。`~/.claude/state/session-stops.jsonl` に 1 行足す。`async: true` で、会話は止めない。応答本文は残さない |
+| `session-summary.sh` | `Stop` で、会話の要約（依頼・いま・次の 3 行）を Haiku に作らせて `~/.claude/state/session-summary/<セッション ID>.json` に置く。Herdr の mod `progress-panel` がサイドバーに出す。`async: true`。1 回 8 秒ほど。自分が起動した `claude -p` ではフックを切ってあり、効果音も鳴らない |
 | `block-main-edit.sh` | `PreToolUse`（`Edit\|Write\|MultiEdit\|NotebookEdit`）。書き換える先が git リポジトリの main / master の作業ツリーなら、終了コード 2 で止める。シンボリックリンクは実体の場所で判定するので、`~/.claude/skills` の下も止まる。リポジトリの外、ほかのブランチ、gitignore されたパスは通す |
 
 `PreSkillShellCommand`（matcher は `Bash|PowerShell`）は、スキルやコマンドの読み込み時に走るシェルを `~/.claude/state/skill-shell-commands.jsonl` に 1 行足す。`exit 0` で、止めない。

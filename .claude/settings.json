@@ -158,6 +158,11 @@
             "type": "command",
             "command": "bash ~/.claude/hooks/log-session-stop.sh",
             "async": true
+          },
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/session-summary.sh",
+            "async": true
           }
         ]
       }
