@@ -153,6 +153,24 @@ LINE3=""
 LINE4=""
 [ -n "$SEVEN_PCT" ] && LINE4="$(quota_seg "$SEVEN_PCT" "$SEVEN_RST" "7d")"
 
+# Herdr のサイドバー（usage-panel mod）が読むために、レート制限の値を書き出す。
+# 動いていないセッションの statusline は古い値を持ったまま呼ばれるので、枠ごとに新しいほう
+# （リセット時刻が後のもの。同じなら割合が大きいもの）だけを残す。
+if [ -n "$FIVE_PCT$SEVEN_PCT" ]; then
+    USAGE_FILE="$HOME/.claude/state/usage.json"
+    USAGE_OLD=$(jq -c . "$USAGE_FILE" 2>/dev/null)
+    [ -z "$USAGE_OLD" ] && USAGE_OLD='{}'
+    if USAGE_NEW=$(echo "$input" | jq -c --argjson old "$USAGE_OLD" --argjson now "$NOW" '
+        def pick(k): (.rate_limits[k] // null) as $n | ($old[k] // null) as $o
+          | if $n == null or $n.used_percentage == null then $o
+            elif $o == null or (($n.resets_at // 0) > ($o.resets_at // 0)) then $n + {at: $now}
+            elif (($n.resets_at // 0) == ($o.resets_at // 0)) and ($n.used_percentage >= $o.used_percentage) then $n + {at: $now}
+            else $o end;
+        {five_hour: pick("five_hour"), seven_day: pick("seven_day")}' 2>/dev/null) && [ -n "$USAGE_NEW" ]; then
+        mkdir -p "${USAGE_FILE%/*}" && printf '%s\n' "$USAGE_NEW" > "$USAGE_FILE.$$" && mv "$USAGE_FILE.$$" "$USAGE_FILE"
+    fi
+fi
+
 # ── 出力: 縦に並べる (空の行はスキップ) ───────────────────
 #   0行目: セッション名（/rename 名 or AI 生成タイトル、未生成なら行ごと省略）
 #   0b行目: セッション ID（全桁。入力に無ければ行ごと省略）

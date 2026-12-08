@@ -50,6 +50,7 @@ herdr-app do mod.open '{"name":"tab-autoname"}'
 | `pane-progress` | 付属 `pane` の複製。ペインの見出しに、エージェントのセッションのタイトルと、Claude Code のタスクの流れ（完了数、今の作業、残りの作業）を 1 行で出す。タスクが無いときは今の動作を出す |
 | `progress-panel` | サイドバーに、フォーカス中のペインの Claude Code セッションの要約（依頼・いま・次の 3 行）と、最後に送った文を出す。要約は Stop フック（`.claude/hooks/session-summary.sh`）が返答の終わるたびに Haiku に作らせる（数秒遅れる）。タスクがあればその下に並べる |
 | `overview` | Cmd+Shift+O で、全タブの Claude Code セッションの要約（いま・次・依頼）をタブグループ別のカードで一覧にするポップアップ。「次」が自分の番のカードに色を付け、件数を見出しに出す。`j` `k` で移り、Enter でそのタブへ行く。要約は `progress-panel` と同じ Stop フックのもの |
+| `usage-panel` | サイドバーの下に、Claude の使用量を 5 時間の枠と週の枠で出す。使った割合の棒、リセットまでの残り時間、このペースでリセットを迎えたときの割合の見込み。リセット前に上限へ届くペースなら「あと何時間で上限」を赤で出す。値は `.claude/statusline.sh` が `~/.claude/state/usage.json` に書き出したもの |
 | `status-keys` | 付属 `workspace-status` の複製。右パネルの Files / Changes / Issues を Cmd+Shift+E / G / I で開閉する。パネルはターミナルの右に並べて出す（幅は mine.json の weight で、main 3 対 panel 2） |
 | `changes-gh` | 付属 `changes` の複製。差分を GitHub の配色にして長い行を折り返す。2026-12-08 から `mine` は下の `better-changes` を使うので、今は読み込まれない |
 | `files-img` | 付属 `files` の複製。画像ファイルを画像として表示する |
