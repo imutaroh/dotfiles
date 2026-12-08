@@ -13,7 +13,7 @@
 // a new reply or a restart does not lose them. While open it rereads the transcript every few seconds.
 
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex, Textarea, TextareaState, TextView } from "gpui-base";
+import { v_flex, h_flex, Textarea, TextareaState, TextView, ScrollHandle } from "gpui-base";
 import { appHome, checking, closeOverlay, exec, focused, hc, panes, props, run, shared, setShared, terminals, theme } from "herdr";
 
 const MOD = "redpen";
@@ -23,10 +23,6 @@ const DRAFTS_KEPT = 30;
 const POLL_MS = 4000;
 const QUOTE_LINES = 5;
 const QUOTE_LINE_CHARS = 200;
-const PAGE_PX = 240;
-const LINE_PX = 22;
-const WRAP_CHARS = 40;
-const WHEEL_BLOCK_PX = 60;
 const PROMPT_CHARS = 600;
 // The look follows the glass layout: dark translucent cards, thin white borders, the theme accent for your side.
 const CARD = "#ffffff0d";      // Claude's bubble
@@ -120,11 +116,8 @@ export default class Redpen extends View {
     this.comments = new Map(); // row key -> comment
     this.active = null;        // row key being commented
     this.cursor = 0;           // index into rows (always a block row once loaded)
-    this.top = 0;
-    this.offset = 0;
-    this.viewId = 0;
-    this.wheelDown = 0;
-    this.wheelUp = 0;
+    this.scroll = ScrollHandle.new();
+    this.reveals = [];         // Rows still to be scrolled into view, one per frame (see reveal)
     this.handle = cx.focus_handle();
     this.comment = TextareaState.new({ placeholder: "Comment on this part", rows: 2 });
     this.overall = TextareaState.new({ placeholder: "Overall comment (optional)", rows: 2 });
@@ -140,6 +133,11 @@ export default class Redpen extends View {
     this.load(cx);
     // Follow the conversation while open (quietly: no loading state, errors keep what is shown).
     cx.timer.every(POLL_MS, (cx) => { if (!this.loading && !this.error) this.load(cx, true); });
+    cx.timer.every(60, (cx) => {
+      if (!this.reveals.length) return;
+      this.scroll.scroll_to_item(this.reveals.shift());
+      cx.notify();
+    });
     // The app takes the keyboard back right after a dialog opens, so ask again a little later.
     this.handle.focus();
     cx.timer.after(150, () => this.takeKeyboard());
@@ -234,7 +232,7 @@ export default class Redpen extends View {
       // Stay on the same block: the rows above it may have grown
       const at = rows.findIndex((x) => x.key === here.key);
       if (at < 0) this.toLatest(latest);
-      else { this.top = Math.max(0, this.top + at - this.cursor); this.cursor = at; }
+      else this.cursor = at; // The scroll position is kept: rows are only added below
       if (latest !== this.latest) this.incoming = true;
     }
     this.latest = latest;
@@ -245,7 +243,9 @@ export default class Redpen extends View {
     const at = this.rows.findIndex((x) => x.kind === "block" && x.reply === latest);
     this.cursor = Math.max(0, at);
     this.incoming = false;
-    this.reveal();
+    // Like a chat app: go to the end first, then bring the start of the latest reply into view.
+    // A reply shorter than the window stays at the bottom; a longer one ends up with its start at the top.
+    this.reveals = [this.rows.length - 1, this.rows.length - 1, this.cursor];
   }
 
   dirty() {
@@ -265,17 +265,14 @@ export default class Redpen extends View {
   }
 
   // ─── Keyboard movement ───
-  // A plain div cannot be scrolled from code, and list() cannot hold text inputs or handlers
-  // inside its rows. So "scrolling" is drawing from the row just before the selected one.
-  // A new viewId makes a new scroll area, which also resets any position set with the mouse.
+  // The selection moves inside the window and the list scrolls only when the selection would leave it
+  // (the "nearest" behaviour of scrollIntoView, which is what scroll_to_item does). The selected block
+  // is not pinned to the top: text that is already on screen stays where it is.
+  // Every row is one direct child of the scroll area, so a row's index is its child index.
 
-  reveal() {
-    // Show the prompt or block before the selected one too, for context
-    this.top = Math.max(0, this.cursor - 1);
-    this.offset = 0;
-    this.viewId++;
-    this.wheelDown = 0;
-    this.wheelUp = 0;
+  reveal(i = this.cursor) {
+    this.peek = null;
+    this.reveals = [i];
   }
 
   // Moves the selection to the next block row in a direction (prompts are skipped).
@@ -306,35 +303,13 @@ export default class Redpen extends View {
     this.reveal();
   }
 
-  // Moves through long blocks. There is no API to measure elements, so it stops at a height
-  // estimated from line counts (generously, so nothing is left unread; blank space may appear at the end).
+  // Scrolls without moving the selection: brings the next row past what was last revealed into view.
+  // (The scroll offset cannot be set from code, only "bring this row into view".)
   page(direction) {
-    if (direction < 0 && this.offset === 0) {
-      this.top = Math.max(0, this.top - 1);
-    } else {
-      const lines = this.rows.slice(this.top).flatMap((x) => x.text.split("\n")).reduce((n, line) => n + 1 + Math.floor(line.length / WRAP_CHARS), 0);
-      const limit = Math.max(0, lines * LINE_PX - PAGE_PX);
-      this.offset = Math.max(0, Math.min(limit, this.offset + direction * PAGE_PX));
-    }
-    this.viewId++;
-  }
-
-  // Lets the wheel reach earlier rows after moving ahead with the keyboard.
-  // The scroll position cannot be read, so it counts how far the wheel went down to tell whether it is at the top.
-  wheel(e, cx) {
-    if (e.delta.y < 0) {
-      this.wheelDown -= e.delta.y;
-      this.wheelUp = 0;
-    } else if (this.wheelDown > 0) {
-      this.wheelDown = Math.max(0, this.wheelDown - e.delta.y);
-    } else if (this.top > 0) {
-      this.wheelUp += e.delta.y;
-      if (this.wheelUp >= WHEEL_BLOCK_PX) {
-        this.wheelUp = 0;
-        this.top--;
-        cx.notify();
-      }
-    }
+    const from = this.peek ?? this.cursor;
+    const to = Math.max(0, Math.min(this.rows.length - 1, from + direction * 3));
+    this.reveals = [to];
+    this.peek = to;
   }
 
   // ─── Comments ───
@@ -444,7 +419,7 @@ export default class Redpen extends View {
       case "ctrl-d": if (has) this.page(1); return "ctrl-d";
       case "ctrl-u": if (has) this.page(-1); return "ctrl-u";
       case "enter": case "i": case "c":
-        if (has) { this.reveal(); this.edit(this.cursor); }
+        if (has) { this.edit(this.cursor); this.reveal(); }
         return "enter";
       case "d": case "x": if (has) this.remove(this.rows[this.cursor].key); return "d";
       case "a": this.overall.focus(); return "a";
@@ -496,51 +471,42 @@ export default class Redpen extends View {
     return h_flex().w_full().flex_none().items_start().child(div().flex_1().min_w(120)).child(bubble.flex_none().max_w(BUBBLE_W));
   }
 
-  // The rows from top down, grouped the way a chat shows them: consecutive blocks of a reply share a bubble,
-  // and a comment (or the box to write one) breaks the bubble and sits on the right under its block.
-  chat(t) {
-    const out = [];
-    let bubble = null, reply = null;
-    const close = () => {
-      if (bubble) out.push(h_flex().w_full().flex_none().pr(72).child(bubble));
-      bubble = null;
-    };
-    this.rows.slice(this.top).forEach((x, n) => {
-      const i = this.top + n;
-      if (x.kind === "user") {
-        close();
-        reply = null;
-        out.push(this.right(t, `redpen-prompt-${i}`, x.text, true, null));
-        return;
-      }
-      if (x.reply !== reply) {
-        close();
-        reply = x.reply;
-        out.push(div().flex_none().pl(6).pt(6).text_size(10.5).text_color(t.dim).child(`Claude · ${clock(x.timestamp)}`));
-      }
-      bubble = bubble ?? v_flex().flex_1().min_w_0().p(6).gap(2).rounded(16).bg(CARD).border_1().border_color(LINE);
-      bubble = bubble.child(this.block(t, x, i));
-      if (this.active === x.key) {
-        close();
-        out.push(h_flex().w_full().flex_none().pl(120).child(v_flex().flex_1().min_w_0().gap(6)
-          .child(this.textarea(t, this.comment, this.commentFocused))
-          .child(h_flex().gap(6).justify_end().items_center()
-            .child(div().flex_1().text_size(11).text_color(t.dim).child("⌘↵ save · Esc cancel"))
-            .when(this.comments.has(x.key), (el) => el.child(this.button(t, "redpen-remove", "Delete", false, true, (_e, cx) => { this.remove(x.key); cx.notify(); })))
-            .child(this.button(t, "redpen-add", "Save", true, true, (_e, cx) => { this.save(); cx.notify(); })))));
-      } else if (this.comments.has(x.key)) {
-        close();
-        out.push(this.right(t, `redpen-comment-${i}`, this.comments.get(x.key), false, (_e, cx) => { this.edit(i); cx.notify(); }));
-      }
-    });
-    close();
-    return out;
+  // Whether row i has something of yours under it (a comment, or the box to write one).
+  noted(i) {
+    const key = this.rows[i]?.key;
+    return this.comments.has(key) || this.active === key;
+  }
+
+  // One row as one child of the scroll area (so scroll_to_item(i) reveals row i).
+  // Consecutive blocks of a reply are drawn as one bubble: each block is a slice of it, with the
+  // top rounded on the first slice and the bottom on the last. A comment ends the bubble; the next block starts a new one.
+  row(t, x, i) {
+    if (x.kind === "user") return v_flex().w_full().flex_none().pt(10).child(this.right(t, `redpen-prompt-${i}`, x.text, true, null));
+    const before = this.rows[i - 1], after = this.rows[i + 1];
+    const starts = !before || before.reply !== x.reply || this.noted(i - 1);
+    const ends = !after || after.reply !== x.reply || this.noted(i);
+    const slice = div().w_full().px(6).bg(CARD).border_color(LINE).border_l(1).border_r(1)
+      .when(starts, (el) => el.rounded_t(16).border_t(1).pt(6))
+      .when(ends, (el) => el.rounded_b(16).border_b(1).pb(6))
+      .child(this.block(t, x, i));
+    return v_flex().w_full().flex_none()
+      .when(x.first, (el) => el.child(div().pl(6).pt(12).pb(4).text_size(10.5).line_height("14px").text_color(t.dim).child(`Claude · ${clock(x.timestamp)}`)))
+      .when(starts && !x.first, (el) => el.pt(8))
+      .child(h_flex().w_full().pr(72).child(v_flex().flex_1().min_w_0().child(slice)))
+      .when(this.active === x.key, (el) => el.child(h_flex().w_full().pt(8).pl(120).child(v_flex().flex_1().min_w_0().gap(6)
+        .child(this.textarea(t, this.comment, this.commentFocused))
+        .child(h_flex().gap(6).justify_end().items_center()
+          .child(div().flex_1().text_size(11).text_color(t.dim).child("⌘↵ save · Esc cancel"))
+          .when(this.comments.has(x.key), (el) => el.child(this.button(t, "redpen-remove", "Delete", false, true, (_e, cx) => { this.remove(x.key); cx.notify(); })))
+          .child(this.button(t, "redpen-add", "Save", true, true, (_e, cx) => { this.save(); cx.notify(); }))))))
+      .when(this.active !== x.key && this.comments.has(x.key), (el) => el.child(div().w_full().pt(8)
+        .child(this.right(t, `redpen-comment-${i}`, this.comments.get(x.key) ?? "", false, (_e, cx) => { this.edit(i); cx.notify(); }))));
   }
 
   hint() {
     if (this.active !== null) return "⌘↵ save · Esc cancel";
     if (this.overallFocused) return "⌘↵ send · Esc back to the chat";
-    return "j/k move · [ ] reply · g/G first/last · ^D/^U long blocks · Enter comment · d delete · a overall · n latest · ⌘↵ send · q close (drafts are kept)";
+    return "j/k move · [ ] reply · g/G first/last · ^D/^U scroll · Enter comment · d delete · a overall · n latest · ⌘↵ send · q close (drafts are kept)";
   }
 
   render() {
@@ -565,9 +531,9 @@ export default class Redpen extends View {
         .child(this.button(t, "redpen-latest", "Latest", false, true, (_e, cx) => { this.toLatest(this.latest); cx.notify(); }))))
       .when(Boolean(this.error), (el) => el.child(v_flex().flex_1().min_h(0).p(16).gap(4).text_size(13).text_color(t.muted)
         .children(this.error.split("\n").map((line) => div().child(line)))))
-      .when(!this.error, (el) => el.child(v_flex().id(`redpen-list-${this.viewId}`).flex_1().flex_shrink(1).min_h(0).overflow_y_scrollbar().px(14).py(10)
-        .on_scroll_wheel((e, cx) => this.wheel(e, cx))
-        .child(v_flex().flex_none().w_full().gap(8).mt(-this.offset).children(this.chat(t)))))
+      .when(!this.error, (el) => el.child(v_flex().id("redpen-list").flex_1().flex_shrink(1).min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).px(14).pb(12)
+        .on_scroll_wheel(() => { this.reveals = []; })
+        .children(this.rows.map((x, i) => this.row(t, x, i)))))
       .child(v_flex().flex_none().px(16).py(10).gap(8).border_t(1).border_color(LINE)
         .child(this.textarea(t, this.overall, this.overallFocused))
         .when(Boolean(this.sendError), (el) => el.child(div().text_size(12).text_color(t.blocked).child(this.sendError)))
