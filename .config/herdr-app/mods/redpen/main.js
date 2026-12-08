@@ -28,8 +28,9 @@ const LINE_PX = 22;
 const WRAP_CHARS = 40;
 const WHEEL_BLOCK_PX = 60;
 const PROMPT_CHARS = 600;
-const MINE = "#8cc27d";      // The colour of your own bubbles
+const MINE = "#9fc08f";      // The colour of your own bubbles
 const MINE_TEXT = "#15171d";
+const BUBBLE_W = 600;         // The widest a bubble of yours gets (the dialog is 920 wide)
 
 // Splits Markdown into commentable blocks: blank-line separated paragraphs, headings and
 // top-level list items. Code blocks and tables stay whole.
@@ -486,8 +487,10 @@ export default class Redpen extends View {
       .when(!sent, (el) => el.bg(MINE + "2e").border_1().border_color(MINE).text_color(t.foreground))
       .when(Boolean(action), (el) => el.cursor_pointer().hover((s) => s.opacity(0.88)).on_click(action))
       .when(!sent, (el) => el.child(div().text_size(10.5).font_semibold().text_color(MINE).child("not sent yet")))
-      .children(body.split("\n").map((line) => div().child(line || " ")));
-    return h_flex().w_full().flex_none().pl(120).justify_end().child(bubble);
+      // A blank line is a small gap, not a full empty line
+      .children(body.replace(/\n{3,}/g, "\n\n").split("\n").map((line) => (line.trim() ? div().w_full().child(line) : div().h(6))));
+    // The spacer takes the room on the left; max_w makes long lines wrap instead of running off the left edge
+    return h_flex().w_full().flex_none().items_start().child(div().flex_1().min_w(120)).child(bubble.flex_none().max_w(BUBBLE_W));
   }
 
   // The rows from top down, grouped the way a chat shows them: consecutive blocks of a reply share a bubble,
