@@ -15,7 +15,6 @@ Vim 初心者がゼロから設定を構築するのは大変なため、オー�
 | Git | プラグイン管理に必要 |
 | macism | IME 自動切替に必要（`brew install laishulu/homebrew/macism`） |
 | 自作プラグイン | [diffbase.nvim](https://github.com/imutaroh/diffbase.nvim) と [nudge.nvim](https://github.com/imutaroh/nudge.nvim) は GitHub から自動で入る。`~/repos/imutaroh/extensions/` に clone があればそちらを読む |
-| Obsidian の vault | 使うなら `lua/plugins/obsidian.lua` の `cond` と `path` を自分の vault に書き換える。vault が無ければ読み込まない |
 
 ### プラグイン管理
 
@@ -53,27 +52,22 @@ nvim/
 
 ### Git / GitHub
 
-役割分担: **書きながら見る = gitsigns、ひとりで読む = diffbase（普段の画面のまま差分の基準を切り替える）、GitHub に書く = octo**。
+役割分担: **書きながら見る = gitsigns、ひとりで読む = diffbase（普段の画面のまま差分の基準を切り替える）**。
 
 | ファイル | 役割 | 主なキー |
 |----------|------|----------|
 | `gitsigns.lua` | バッファ内 hunk 表示・blame（blame は既定 OFF） | `gh`/`gH` hunk 移動、`<leader>gB` blame |
 | `diffbase.lua` | 自作プラグイン diffbase.nvim の読み込み。普段の画面のまま差分の基準を切り替える（main / 直前のコミット / 未push / コミットを選ぶ / OFF）。ツリーに +追加 -削除 の行数、コードに GitHub 風の緑・赤の行。コミットを選ぶとその時点に移動し、`<leader>gn` の「元のブランチに戻る」で戻る（Neovim を閉じたときは `git switch -`） | `<leader>gn` 基準を選ぶ、`gh`/`gH` 変更箇所へ移動 |
-| `octo.lua` | GitHub PR / Issue の閲覧・コメント・レビュー提出 | `<leader>Ob` 現ブランチPR、`<leader>Op`/`Oi` 一覧、`<leader>Or` レビュー |
-| `storyline.lua` | PR の差分を AI が章立てにして読む順序を決める [storyline.nvim](https://github.com/killinsun/storyline.nvim) | `<leader>gs` PR をレビュー、`<leader>gS` base ブランチを選ぶ |
 
 ### テーマ / 見た目
 
 | ファイル | 役割 | 主なキー |
 |----------|------|----------|
-| `colorschemes.lua` | ループ切替用の4テーマ（tokyonight / catppuccin / kanagawa / rose-pine、全て透過背景） | — |
-| `theme-cycle.lua` | テーマのループ切替＋透過の強制再適用 | `<leader>ub`、`:CycleTheme` |
+| `colorschemes.lua` | tokyonight（storm・透過背景）の設定 | — |
 | `astroui.lua` | 既定テーマ（tokyonight-storm）等の UI 設定 | — |
 | `bufferline.lua` | バッファをタブ風に表示 | — |
 | `lualine.lua` | モード表示付きステータスライン | — |
 | `dropbar.lua` | パンくずリスト（VSCode breadcrumb 相当） | `<leader>;` ピック |
-| `smear-cursor.lua` | カーソル移動アニメーション | — |
-| `twilight.lua` | カーソル周辺以外をフェードする集中モード | `<leader>uT` |
 | `snacks-image.lua` | snacks.image（画像ファイルと md 内の画像の表示）を切る。消すだけだと AstroNvim の既定で画像ファイルの表示が残るので明示的に無効にする | — |
 
 ### 編集 / 移動
@@ -96,8 +90,6 @@ nvim/
 | `conform.lua` | 保存時の自動フォーマット。prettierd は開いたリポジトリの prettier 設定（`.prettierrc.js` など）を読むので、信頼できないリポジトリを編集するときは注意する |
 | `treesitter.lua` | シンタックスハイライト（言語パーサー設定） |
 | `neoconf.lua` | neoconf を無効化（LSP の二重起動を防ぎ、リポジトリの設定を LSP に混ぜない） |
-| `markdown.lua` | Markdown プレビュー（`<leader>mb` でブラウザ表示。`<leader>mp` は Obsidian で開く） |
-| `obsidian.lua` | Obsidian の vault 内で `[[wikilink]]` のジャンプなどを使う（obsidian.nvim） |
 
 ### その他
 
@@ -113,7 +105,7 @@ nvim/
 | カテゴリ | 設定内容 | 理由 |
 |----------|----------|------|
 | Leader キー | Space | AstroNvim デフォルト。押しやすく、多くのキーマップで使用 |
-| カラースキーム | tokyonight-storm（既定）＋ `<leader>ub` で4テーマループ | 気分で切替。全テーマ透過設定済み |
+| カラースキーム | tokyonight-storm | 透過設定済み |
 | 背景 | 透明化 | Ghostty のぼかし効果を透過させるため |
 | 行の折り返し | 有効（単語境界で折り返し） | 長い行を横スクロールせずに読めるようにするため |
 | カーソルライン | アクティブウィンドウのみ表示 | 複数ウィンドウ時にどこにいるか視認しやすくするため |

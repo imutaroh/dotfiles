@@ -182,7 +182,7 @@ return {
       ----------------------------------------------------------------------
       { "<Leader>ua", desc = "autopairs 切替" },
       { "<Leader>uA", desc = "rooter autochdir 切替" },
-      { "<Leader>ub", desc = "テーマ切替" },
+      { "<Leader>ub", desc = "背景の明暗を切替" },
       { "<Leader>ud", desc = "診断表示切替" },
       { "<Leader>uD", desc = "通知を消す" },
       { "<Leader>uf", desc = "保存時自動整形を切替（バッファ）" },

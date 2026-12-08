@@ -9,9 +9,7 @@ return {
   ---@type AstroUIOpts
   opts = {
     -- change colorscheme
-    -- ループ切替の起点として tokyonight-storm を採用。
-    -- <leader>ub で 4 テーマ（tokyonight / catppuccin / kanagawa / rose-pine）を巡回。
-    -- 全テーマで透過背景＆濃い色味なので Ghostty の壁紙透過と相性が良い。
+    -- 透過背景＆濃い色味なので Ghostty の壁紙透過と相性が良い
     colorscheme = "tokyonight-storm",
     -- AstroUI allows you to easily modify highlight groups easily for any and all colorschemes
     highlights = {

@@ -34,10 +34,6 @@
 | `gh` / `gH` | 次 / 前の変更箇所へ |
 | `<leader>gB` | 行ごとの blame を切り替え |
 | `<leader>gb` | ブランチ一覧 |
-| `<leader>gs` / `<leader>gS` | PR を章立てでレビュー / base ブランチを選んでレビュー（storyline.nvim） |
-| `<leader>Ob` | 今のブランチの PR を開く（octo.nvim） |
-| `<leader>Op` / `<leader>Oi` | PR 一覧 / Issue 一覧 |
-| `<leader>Or` | レビューを開始 |
 
 ## LSP
 
@@ -77,10 +73,6 @@
 | キー | 動作 | 使える場所 |
 |------|------|------------|
 | `<leader>mp` | Obsidian アプリで開く | `.md` |
-| `<leader>mb` | ブラウザでプレビュー | `.md` |
-| `gd` | `[[wikilink]]` 先のノートへジャンプ | Obsidian の vault 内 |
-| `go` | `gd` のジャンプ元へ戻る | Obsidian の vault 内 |
-| `<CR>` | カーソル下のリンクをたどる | Obsidian の vault 内 |
 
 ## 編集
 
@@ -100,6 +92,4 @@
 | `<leader>n` | 新規ファイル |
 | `<leader>fu` | Undo 履歴 |
 | `<leader>tf` / `<leader>th` / `<leader>tv` | ターミナル（フロート / 水平 / 垂直） |
-| `<leader>ub` | テーマを切り替え |
-| `<leader>uT` | カーソル周辺以外をフェード |
 | `<leader>;` | パンくずからピック |
