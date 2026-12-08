@@ -24,6 +24,7 @@ const POLL_MS = 4000;
 const QUOTE_LINES = 5;
 const QUOTE_LINE_CHARS = 200;
 const PROMPT_CHARS = 600;
+const JUMP = 5;                // Blocks that Ctrl+D / Ctrl+U move
 // The look follows the glass layout: dark translucent cards, thin white borders, the theme accent for your side.
 const CARD = "#ffffff0d";      // Claude's bubble
 const LINE = "#ffffff1f";      // Thin borders
@@ -282,17 +283,20 @@ export default class Redpen extends View {
   // is not pinned to the top: text that is already on screen stays where it is.
   // Every row is one direct child of the scroll area, so a row's index is its child index.
 
-  reveal(i = this.cursor) {
-    this.peek = null;
-    this.reveals = [i];
+  // direction: which way the selection just moved (0: it did not). Like scrolloff in Vim, the row beyond
+  // the selection is brought into view first, so there is always some context ahead of the cursor.
+  reveal(direction = 0) {
+    const ahead = Math.max(0, Math.min(this.rows.length - 1, this.cursor + direction));
+    this.reveals = ahead === this.cursor ? [this.cursor] : [ahead, this.cursor];
   }
 
   // Moves the selection to the next block row in a direction (prompts are skipped).
-  step(direction) {
-    for (let i = this.cursor + direction; i >= 0 && i < this.rows.length; i += direction) {
-      if (this.rows[i].kind === "block") { this.cursor = i; break; }
+  // count: how many blocks to move (Ctrl+D / Ctrl+U move several at once, like half a page in Vim).
+  step(direction, count = 1) {
+    for (let i = this.cursor + direction, left = count; i >= 0 && i < this.rows.length && left > 0; i += direction) {
+      if (this.rows[i].kind === "block") { this.cursor = i; left--; }
     }
-    this.reveal();
+    this.reveal(direction);
   }
 
   // Jumps to the first block of the previous or next reply.
@@ -306,22 +310,13 @@ export default class Redpen extends View {
       this.cursor = at;
       break;
     }
-    this.reveal();
+    this.reveal(direction);
   }
 
   edge(end) {
     const blocks = this.rows.map((x, i) => (x.kind === "block" ? i : -1)).filter((i) => i >= 0);
     if (blocks.length) this.cursor = end ? blocks[blocks.length - 1] : blocks[0];
     this.reveal();
-  }
-
-  // Scrolls without moving the selection: brings the next row past what was last revealed into view.
-  // (The scroll offset cannot be set from code, only "bring this row into view".)
-  page(direction) {
-    const from = this.peek ?? this.cursor;
-    const to = Math.max(0, Math.min(this.rows.length - 1, from + direction * 3));
-    this.reveals = [to];
-    this.peek = to;
   }
 
   // ─── Comments ───
@@ -435,8 +430,8 @@ export default class Redpen extends View {
       case "shift-g": if (has) this.edge(true); return "G";
       case "[": if (has) this.reply(-1); return "[";
       case "]": if (has) this.reply(1); return "]";
-      case "ctrl-d": if (has) this.page(1); return "ctrl-d";
-      case "ctrl-u": if (has) this.page(-1); return "ctrl-u";
+      case "ctrl-d": if (has) this.step(1, JUMP); return "ctrl-d";
+      case "ctrl-u": if (has) this.step(-1, JUMP); return "ctrl-u";
       case "enter": case "i": case "c":
         if (has) { this.edit(this.cursor); this.reveal(); }
         return "enter";
@@ -525,7 +520,7 @@ export default class Redpen extends View {
   hint() {
     if (this.active !== null) return "⌘↵ save · ⇧⌘↵ send all · Esc cancel";
     if (this.overallFocused) return "⇧⌘↵ send · ⌘↵ or Esc back to the chat";
-    return "j/k move · [ ] reply · g/G first/last · ^D/^U scroll · Enter comment · d delete · a overall · n latest · ⇧⌘↵ send · q close (drafts are kept)";
+    return "j/k move · [ ] reply · g/G first/last · ^D/^U 5 blocks · Enter comment · d delete · a overall · n latest · ⇧⌘↵ send · q close (drafts are kept)";
   }
 
   render() {
