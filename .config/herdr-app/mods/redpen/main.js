@@ -21,7 +21,7 @@ import { appHome, checking, closeOverlay, exec, focused, hc, panes, props, run, 
 
 const MOD = "redpen";
 const LAST = "redpen.last";
-const DRAFTS = "redpen.drafts"; // shared: { <transcript path>: { comments: [[row key, text], ...], overall } }, newest last
+const DRAFTS = "redpen.drafts"; // shared: { <transcript path>: { comments: [[row key, text], ...] } }, newest last
 const DRAFTS_KEPT = 30;
 const POLL_MS = 4000;
 const QUOTE_LINES = 5;
@@ -87,12 +87,10 @@ function quote(block) {
 
 // The message sent to Claude. picked is [{ text, comment }] in conversation order: each comment goes
 // under a quote of the block it answers, so Claude can tell which part each one is about.
-export function compose(picked, overall) {
+export function compose(picked) {
   const items = picked.map((x) => `${quote(x.text)}\n${x.comment}`);
-  if (!items.length) return overall ? `Overall comment on your replies:\n${overall}` : "";
-  const parts = ["Comments on your replies. Each one follows a quote of the part it is about. Please address them all.", ...items];
-  if (overall) parts.push(`Overall comment:\n${overall}`);
-  return parts.join("\n\n");
+  if (!items.length) return "";
+  return ["Comments on your replies. Each one follows a quote of the part it is about. Please address them all.", ...items].join("\n\n");
 }
 
 // One line of a block, for showing which block the input is writing to.
@@ -124,8 +122,6 @@ export default class Redpen extends View {
   init(_props, cx) {
     this.rows = [];
     this.comments = new Map(); // row key -> comment (as typed)
-    this.overallText = "";
-    this.overall = false;      // The input writes the overall comment instead of the selected block's
     this.cursor = 0;           // index into rows (always a block row once loaded)
     this.scroll = ScrollHandle.new();
     this.reveals = [];         // Rows still to be scrolled into view, one per frame (see reveal)
@@ -137,12 +133,10 @@ export default class Redpen extends View {
     this.input.on("change", (_e, cx) => { this.keep(); cx.notify(); });
     // ⌘↵: this comment is done, go on to the next block (the input keeps the keyboard). Shift+⌘↵: send everything.
     // Plain Enter is a line break.
+    // The input cannot be given a new value from inside its own event, so moving on waits for the next tick (todo).
     this.input.on("submit", (e, cx) => {
       if (!e.secondary) return;
-      this.keep(true);
-      if (e.shift) this.send(cx);
-      else if (this.overall) { this.overall = false; this.sync(); this.handle.focus(); }
-      else this.step(1);
+      this.todo = e.shift ? "send" : "next";
       cx.notify();
     });
     if (checking()) return;
@@ -151,6 +145,10 @@ export default class Redpen extends View {
     // Follow the conversation while open (quietly: no loading state, errors keep what is shown).
     cx.timer.every(POLL_MS, (cx) => { if (!this.loading && !this.error) this.load(cx, true); });
     cx.timer.every(60, (cx) => {
+      const todo = this.todo;
+      this.todo = null;
+      if (todo === "next") { this.step(1); this.input.focus(); cx.notify(); }
+      if (todo === "send") this.send(cx);
       if (!this.reveals.length) return;
       this.scroll.scroll_to_item(this.reveals.shift());
       cx.notify();
@@ -233,8 +231,6 @@ export default class Redpen extends View {
     if (first) {
       const draft = (shared(DRAFTS) ?? {})[path] ?? {};
       this.comments = new Map(draft.comments ?? []);
-      this.overallText = draft.overall ?? "";
-      this.overall = false;
       this.path = path;
     }
     if (follow || !here) {
@@ -253,7 +249,6 @@ export default class Redpen extends View {
   toLatest(latest) {
     const at = this.rows.findIndex((x) => x.kind === "block" && x.reply === latest);
     this.cursor = Math.max(0, at);
-    this.overall = false;
     this.incoming = false;
     this.sync();
     // Like a chat app: go to the end first, then bring the start of the latest reply into view.
@@ -266,7 +261,7 @@ export default class Redpen extends View {
   }
 
   dirty() {
-    return this.count() > 0 || Boolean(this.overallText.trim());
+    return this.count() > 0;
   }
 
   // ─── The input and the comments ───
@@ -276,23 +271,22 @@ export default class Redpen extends View {
     return this.rows[this.cursor]?.key;
   }
 
-  // Puts what the input holds where it belongs: the selected block's comment, or the overall comment.
+  // Makes what the input holds the selected block's comment.
   // tidy: also trim it (when the comment is finished, not on every keystroke).
   keep(tidy) {
     if (this.syncing || !this.path) return;
     const typed = this.input.value();
     const text = tidy ? typed.trim() : typed;
-    if (this.overall) this.overallText = text;
-    else if (!this.key()) return;
-    else if (text.trim()) this.comments.set(this.key(), text);
+    if (!this.key()) return;
+    if (text.trim()) this.comments.set(this.key(), text);
     else this.comments.delete(this.key());
     this.persist();
   }
 
-  // Shows in the input the comment of the block now selected (or the overall comment).
+  // Shows in the input the comment of the block now selected.
   sync() {
     this.syncing = true; // set_value must not be taken as typing
-    this.input.set_value(this.overall ? this.overallText : this.comments.get(this.key()) ?? "");
+    this.input.set_value(this.comments.get(this.key()) ?? "");
     this.syncing = false;
   }
 
@@ -302,7 +296,7 @@ export default class Redpen extends View {
     const all = { ...(shared(DRAFTS) ?? {}) };
     delete all[this.path];
     const comments = [...this.comments].filter(([, text]) => text.trim());
-    if (comments.length || this.overallText.trim()) all[this.path] = { comments, overall: this.overallText };
+    if (comments.length) all[this.path] = { comments };
     const ids = Object.keys(all);
     for (const old of ids.slice(0, Math.max(0, ids.length - DRAFTS_KEPT))) delete all[old];
     setShared(DRAFTS, all);
@@ -312,21 +306,12 @@ export default class Redpen extends View {
   select(i) {
     this.keep(true);
     this.cursor = i;
-    this.overall = false;
     this.sync();
   }
 
   write(i) {
     this.select(i);
     this.input.focus();
-  }
-
-  writeOverall() {
-    this.keep(true);
-    this.overall = true;
-    this.sync();
-    this.input.focus();
-    this.reveals = [this.rows.length];
   }
 
   remove() {
@@ -384,7 +369,7 @@ export default class Redpen extends View {
   send(cx) {
     this.keep(true);
     const picked = this.rows.filter((x) => this.comments.get(x.key)?.trim()).map((x) => ({ text: x.text, comment: this.comments.get(x.key).trim() }));
-    const text = compose(picked, this.overallText.trim());
+    const text = compose(picked);
     if (!text || this.sending) return;
     this.sending = true;
     this.sendError = null;
@@ -393,7 +378,6 @@ export default class Redpen extends View {
       this.sending = false;
       if (r.code === 0) {
         this.comments = new Map();
-        this.overallText = "";
         this.persist(); // Sent: forget the draft
         this.path = null; // Nothing typed after this is kept
         this.leave();
@@ -418,7 +402,7 @@ export default class Redpen extends View {
     const k = e.keystroke;
     if (this.typing) {
       // Other keys are text for the input (⌘↵ and Shift+⌘↵ arrive as its submit)
-      if (k === "escape") { this.keep(true); this.overall = false; this.sync(); this.handle.focus(); }
+      if (k === "escape") { this.keep(true); this.handle.focus(); }
       else if (k === "tab") this.step(1);
       else if (k === "shift-tab") this.step(-1);
       else return;
@@ -447,7 +431,6 @@ export default class Redpen extends View {
         if (has) { this.write(this.cursor); this.reveal(); }
         return "enter";
       case "d": case "x": if (has) this.remove(); return "d";
-      case "a": if (has) this.writeOverall(); return "a";
       case "r": if (!this.loading) this.load(cx); return "r";
       case "n": if (has) this.toLatest(this.latest); return "n";
       case "shift-s": case "cmd-shift-enter": case "shift-cmd-enter": this.send(cx); return "S";
@@ -469,7 +452,7 @@ export default class Redpen extends View {
 
   // One block of a reply, inside Claude's bubble.
   block(t, x, i) {
-    const current = this.cursor === i && !this.overall, marked = Boolean(this.comments.get(x.key)?.trim());
+    const current = this.cursor === i, marked = Boolean(this.comments.get(x.key)?.trim());
     return div().id(`redpen-block-${i}`).w_full().px(10).py(4).rounded(8).cursor_pointer()
       .border_l(2).border_color(current ? t.accent : marked ? t.accent + "80" : "#00000000")
       .when(current, (el) => el.bg(t.accent + "24"))
@@ -520,7 +503,7 @@ export default class Redpen extends View {
 
   hint() {
     if (this.typing) return "⌘↵ next part · Tab / Shift+Tab next / previous part · Shift+⌘↵ send all · Esc back to the list";
-    return "j/k move · [ ] reply · ^D/^U 5 parts · g/G first/last · Enter or i write · d delete · a overall · n latest · S or Shift+⌘↵ send all · q close (comments are kept)";
+    return "j/k move · [ ] reply · ^D/^U 5 parts · g/G first/last · Enter or i write · d delete · n latest · S or Shift+⌘↵ send all · q close (comments are kept)";
   }
 
   render() {
@@ -540,7 +523,7 @@ export default class Redpen extends View {
         .child(div().flex_1().truncate().text_size(12).text_color(t.dim).child(title))
         .child(div().flex_none().px(10).h(24).flex().items_center().rounded(12).text_size(12)
           .bg(count ? t.accent + "24" : CARD).text_color(count ? t.accent : t.dim)
-          .child(`${count} comment${count === 1 ? "" : "s"}${this.overallText.trim() ? " + overall" : ""}`))
+          .child(`${count} comment${count === 1 ? "" : "s"}`))
         .child(this.button(t, "redpen-reload", "Reload", false, !this.loading, (_e, cx) => { this.load(cx); cx.notify(); })))
       .when(state === "working", (el) => el.child(div().flex_none().px(16).py(6).bg(CARD).text_size(12).text_color(t.working)
         .child("Claude is working. The last reply may be partial.")))
@@ -552,21 +535,18 @@ export default class Redpen extends View {
       .when(!this.error, (el) => el.child(v_flex().id("redpen-list").flex_1().flex_shrink(1).min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).px(14).pb(12)
         .on_scroll_wheel(() => { this.reveals = []; })
         .children(this.rows.map((x, i) => this.row(t, x, i)))
-        // The overall comment is the last message of the chat (child number rows.length)
-        .child(v_flex().w_full().flex_none().pt(10).when(Boolean(this.overallText.trim()), (el) => el
-          .child(this.right(t, "redpen-overall", this.overallText, "overall · not sent yet", (_e, cx) => { this.writeOverall(); cx.notify(); }))))))
+        .child(div().h(1).flex_none()))) // The last child (number rows.length): the end of the chat
       // The input bar: which part it writes to, then the input
       .child(v_flex().flex_none().px(16).pt(10).pb(10).gap(6).border_t(1).border_color(LINE)
         .child(h_flex().w_full().gap(8).items_center()
           .child(div().w(3).h(18).flex_none().rounded(2).bg(t.accent))
-          .child(div().flex_none().text_size(11.5).font_semibold().text_color(t.accent).child(this.overall ? "Overall comment" : "Comment on"))
-          .when(!this.overall, (el) => el.child(div().flex_1().min_w_0().truncate().text_size(12).text_color(t.muted).child(here ? excerpt(here.text) : "")))
-          .when(this.overall, (el) => el.child(div().flex_1().min_w_0().truncate().text_size(12).text_color(t.muted).child("not about one part; goes at the end of the message"))))
+          .child(div().flex_none().text_size(11.5).font_semibold().text_color(t.accent).child("Comment on"))
+          .child(div().flex_1().min_w_0().truncate().text_size(12).text_color(t.muted).child(here ? excerpt(here.text) : "")))
         .child(Textarea.new(this.input).w_full().px(12).py(8).rounded(14).border_1()
           .border_color(this.typing ? t.accent : LINE).bg("#00000033").text_size(14).text_color(t.foreground))
         .when(Boolean(this.sendError), (el) => el.child(div().text_size(12).text_color(t.blocked).child(this.sendError)))
         .child(h_flex().gap(8).items_center()
           .child(div().flex_1().min_w_0().text_size(11).line_height("15px").text_color(t.dim).child(`${at} / ${blocks} · ${this.hint()}`))
-          .child(this.button(t, "redpen-send", this.sending ? "Sending…" : `Send ${count + (this.overallText.trim() ? 1 : 0)} Shift+⌘↵`, true, canSend, (_e, cx) => { this.send(cx); cx.notify(); }))));
+          .child(this.button(t, "redpen-send", this.sending ? "Sending…" : `Send ${count} Shift+⌘↵`, true, canSend, (_e, cx) => { this.send(cx); cx.notify(); }))));
   }
 }
