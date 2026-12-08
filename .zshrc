@@ -87,50 +87,9 @@ alias icat='chafa -f kitty'
 #   herdr で Codex のペインを prefix+minus で上下分割 → 下で codex-hud
 #   パスは ~/.zshrc のリンク先から求める（dotfiles を別の場所に置いても動く）
 alias codex-hud="bash ${${(%):-%x}:A:h}/.codex/scripts/codex-hud.sh"
-# nh: Hunk を自動リロード付きで起動
-#   nh        → 全差分（main 分岐点から手元の未コミット編集まで）。分岐点が取れなければ nh c と同じ
-#   nh c      → 前回 commit してからの手元の編集だけ
-#   nh p      → 前回 push してからの差分（push 先ブランチ @{push} 基準）
-#   nh <args> → hunk diff --watch にそのまま渡す（例: nh main...HEAD / nh -- path）
-nh() {
-  if [[ $1 == c ]]; then
-    shift
-    hunk diff --watch "$@"
-    return
-  fi
-  if [[ $1 == p ]]; then
-    shift
-    local pushed base
-    pushed=$(git rev-parse '@{push}' 2>/dev/null) \
-      || pushed=$(git rev-parse '@{upstream}' 2>/dev/null)
-    if [[ -z $pushed ]]; then
-      echo "nh: push 先が見つかりません（このブランチはまだ push していない可能性）" >&2
-      return 1
-    fi
-    # ref を直接使うと、リモート側だけにあるコミットが「逆向きの差分」として
-    # 混ざるため、共通祖先（= 実際に push した地点）を基準にする
-    base=$(git merge-base "$pushed" HEAD)
-    hunk diff --watch "$base" "$@"
-    return
-  fi
-  if (( $# )); then
-    hunk diff --watch "$@"
-    return
-  fi
-  local base
-  base=$(git merge-base origin/HEAD HEAD 2>/dev/null) \
-    || base=$(git merge-base origin/main HEAD 2>/dev/null) \
-    || base=$(git merge-base origin/master HEAD 2>/dev/null)
-  if [[ -n $base ]]; then
-    hunk diff --watch "$base"
-  else
-    hunk diff --watch
-  fi
-}
-
 # desk: herdr に開発用の新しい Space（IDE 構成）を一発で組む（実行時のカレントディレクトリ基準）
 #   Space 名: ディレクトリ名
-#   タブ1「cchunk」: 左 Claude Code（50%）/ 右 hunk diff --watch
+#   タブ1「claude」: Claude Code
 #   タブ2「nvim」  : nvim
 #   引数でディレクトリ指定（省略時はカレントディレクトリ）
 desk() {
@@ -141,7 +100,7 @@ desk() {
     echo "desk: ホームディレクトリで実行しています。リポジトリに cd してから実行するか、desk <dir> で指定してください（本当にホームで開くなら desk ~）" >&2
     return 1
   fi
-  local out ws t1 p1 p2 p3
+  local out ws t1 p1 p3
   out=$(herdr workspace create --cwd "$dir" --label "${dir:t}" --focus) || {
     echo "desk: herdr の Space 作成に失敗しました（herdr 内で実行していますか？）" >&2
     return 1
@@ -150,10 +109,8 @@ desk() {
   t1=$(echo "$out" | jq -r '.result.root_pane.tab_id // empty')
   p1=$(echo "$out" | jq -r '.result.root_pane.pane_id // empty')
   [[ -z $ws || -z $p1 ]] && { echo "desk: herdr の応答を解析できませんでした" >&2; return 1; }
-  herdr tab rename "$t1" cchunk >/dev/null
-  p2=$(herdr pane split "$p1" --direction right --ratio 0.5 --cwd "$dir" --no-focus | jq -r '.result.pane.pane_id // empty')
+  herdr tab rename "$t1" claude >/dev/null
   herdr pane run "$p1" "claude" >/dev/null
-  [[ -n $p2 ]] && herdr pane run "$p2" "hunk diff --watch" >/dev/null
   p3=$(herdr tab create --workspace "$ws" --cwd "$dir" --label nvim --no-focus | jq -r '.result.root_pane.pane_id // empty')
   [[ -n $p3 ]] && herdr pane run "$p3" "nvim" >/dev/null
 }

@@ -187,10 +187,6 @@ if [ -x "$TANU/herdr-browser/herdr-browser" ]; then
     || (cd "$TANU/herdr-browser" && npm install && node node_modules/electron/install.js)
 fi
 
-# hunk は config.toml のみ管理（同ディレクトリの state.json は対象外）
-mkdir -p ~/.config/hunk
-link "$DOTFILES_DIR/.config/hunk/config.toml" ~/.config/hunk/config.toml
-
 # plannotator-tui（herdr-annotate のレビュー画面）は config.toml のみ管理
 mkdir -p ~/.config/plannotator-tui
 link "$DOTFILES_DIR/.config/plannotator-tui/config.toml" ~/.config/plannotator-tui/config.toml

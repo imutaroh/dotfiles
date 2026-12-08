@@ -22,7 +22,6 @@ brew "chafa"                  # ターミナルで画像表示（kitty graphics�
 # === 開発ツール ===
 brew "gh"                     # GitHub CLI
 brew "mise"                   # ランタイムバージョン管理（Node / Python 等）
-brew "hunk"                   # レビュー特化の差分ビューア（AI 向けスキルは `hunk skill path` で同梱版を取り出せる）
 brew "node"                   # Node.js / npm（Mason LSP: typescript-language-server, pyright 等）
 brew "bun"                    # JavaScript ランタイム / パッケージマネージャ
 brew "go"                     # Go 言語（Mason LSP: gopls）

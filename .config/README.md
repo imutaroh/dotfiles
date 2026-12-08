@@ -13,7 +13,6 @@
 ├── starship.toml      # シェルプロンプト
 ├── git/               # グローバル gitignore
 ├── gh-dash/           # GitHub の PR / Issue ダッシュボード
-├── hunk/              # 差分ビューア
 ├── plannotator-tui/   # Herdr ターミナル版のレビュー画面
 ├── yazi/              # ターミナルのファイラー
 ├── karabiner/         # キー入力のカスタマイズ
@@ -101,10 +100,6 @@ herdr-app do mod.open '{"name":"tab-autoname"}'
 ## [gh-dash](https://github.com/dlvhdr/gh-dash)
 
 GitHub の PR と Issue を一覧する TUI。`gh` の拡張機能で、Brewfile では管理できないので `setup.sh` が入れる。`gh dash` で起動する。
-
-## [hunk](https://hunk.dev/)
-
-ターミナルの差分ビューア。Claude Code とのペアレビューにも使う（エージェントが `hunk session` で表示位置の移動やコメント追加を行う）。`config.toml` で `wrap_lines = true` にして、長い行を折り返している。`.zshrc` の `nh` で、自動リロード付きで起動する。
 
 ## [yazi](https://yazi-rs.github.io/)
 

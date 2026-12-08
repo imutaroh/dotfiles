@@ -1,6 +1,6 @@
 ---
 name: herdr-control
-description: Herdr デスクトップアプリ（herdr-app / hc）のタブ・ペインを Claude が操作するスキル。別タブで Claude を走らせる、タブの状態確認、指示の送信、承認待ちへの応答、タブを閉じる、で使用。「新しいタブで開いて」「別タブで Claude を走らせて」「そのタブの様子を見て」「承認して」「ペインを分割して実行して」「横のペインでログ見せて」「ターミナルに TUI（hunk/yazi 等）を開いて」。窓に出すのは herdr-app、端末の読み書きと待機は hc。旧 TUI 版の herdr pane / herdr tab は使えない。zellij や Ghostty 自体のタブとは別物。
+description: Herdr デスクトップアプリ（herdr-app / hc）のタブ・ペインを Claude が操作するスキル。別タブで Claude を走らせる、タブの状態確認、指示の送信、承認待ちへの応答、タブを閉じる、で使用。「新しいタブで開いて」「別タブで Claude を走らせて」「そのタブの様子を見て」「承認して」「ペインを分割して実行して」「横のペインでログ見せて」「ターミナルに TUI（yazi 等）を開いて」。窓に出すのは herdr-app、端末の読み書きと待機は hc。旧 TUI 版の herdr pane / herdr tab は使えない。zellij や Ghostty 自体のタブとは別物。
 ---
 
 # herdr-control
@@ -43,7 +43,6 @@ herdr-app do tab.new '{"name":"fix login","folder":"/path/to/repo","argv":["clau
 - 引数は `--name "fix login" --argv '["claude"]'` の形でも渡せる。未知の引数名は失敗し、有効な名前が返る
 - 結果は作られた ID の JSON（例 `{"pane":"…","terminal":"…"}`）。失敗は `{"error":…}` と exit 1。返事を読み、`herdr-app ls` で確かめる。返事は端末ができた合図にすぎず、プログラムが正しく動いた保証ではない（2 秒以内に非 0 で終わると、窓にエラーのトーストが出る）
 - 最初の依頼は `task` で渡す。起動直後の `hc send` は取りこぼされ得る
-- 例「hunk でレビューしたい」: `argv` なしで開いてシェルを出し（`pane.split` では 2026-11-09 に確認済み。`tab.new` では未確認）、出た `terminal` に `hc send <t> "hunk diff --wrap origin/main...HEAD"`。`--wrap` は必ず付ける（長いコメントや日本語行が折り返されず読めなくなる。`~/.config/hunk/config.toml` の `wrap_lines = true` だけでは効かなかった。2026-08-12）。起動確認は `hc read <t>` か `hunk session list`。`argv` に hunk を直接渡す方法は未検証
 
 ## 状態を見る・読む
 

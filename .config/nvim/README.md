@@ -54,7 +54,6 @@ nvim/
 ### Git / GitHub
 
 役割分担: **書きながら見る = gitsigns、ひとりで読む = diffbase（普段の画面のまま差分の基準を切り替える）、GitHub に書く = octo**。
-（Claude とペアレビューするときは nvim 外の [Hunk](https://hunk.dev/) を使う）
 
 | ファイル | 役割 | 主なキー |
 |----------|------|----------|
