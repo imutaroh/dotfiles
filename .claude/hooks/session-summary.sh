@@ -27,7 +27,7 @@ recent=$(tail -n 800 "$transcript" | jq -c -R 'fromjson? | select(.type == "user
 texts='def text: .message.content | if type == "string" then . else (map(select(.type == "text").text) | join(" ")) end;'
 title=$(jq -r 'select(.type == "ai-title") | .aiTitle // empty' <<<"$recent" | tail -n 1)
 # 人の発言。ツールの結果や、システムが差し込んだ文（< で始まる）は除く
-prompts=$(jq -r "$texts"' select(.type == "user" and (.isMeta | not) and (.isSidechain | not)) | text | select(length > 0 and (startswith("<") | not)) | gsub("\\s+"; " ") | .[0:300]' <<<"$recent" | tail -n 6)
+prompts=$(jq -r "$texts"' select(.type == "user" and (.isMeta | not) and (.isSidechain | not)) | text | gsub("<pasted_content[^>]*>.*?</pasted_content>"; " "; "s") | gsub("\\s+"; " ") | ltrimstr(" ") | select(length > 0 and (startswith("<") | not)) | .[0:300]' <<<"$recent" | tail -n 6)
 reply=$(jq -r "$texts"' select(.type == "assistant" and (.isSidechain | not)) | text | select(length > 0) | gsub("\\s+"; " ") | .[0:800]' <<<"$recent" | tail -n 1)
 [ -n "$prompts" ] || exit 0
 last_prompt=$(tail -n 1 <<<"$prompts")
