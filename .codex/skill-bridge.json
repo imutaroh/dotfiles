@@ -56,12 +56,12 @@
       "note": "共通互換規約を介して元スキルを実行時参照する。"
     },
     {
-      "name": "hview",
-      "source": ".claude/skills/hview/SKILL.md",
-      "source_sha256": "a3c17b1e06488e4ad679aed3f782373c45795b13e870c031dd783a70d16a7eb2",
-      "description": "HTML / Markdown を書いて、Herdr の html-viewer ペイン（hview コマンド）でユーザーに見せるスキル。図・表・比較・設計の説明など、端末の文字より 1 枚のページのほうが分かりやすいものを見せるときに使う。「hview で見せて」「hview で開いて」「HTML で見せて」「ページにして」「図にして見せて」「横に出して」で使用。ビューアはページを画像として映すので、押して開く部品（折りたたみ・タブ・ホバー・リンク）を使わずに書く。claude.ai の Artifact とは別物で、ユーザーが Artifact と言わない限りこちらを使う。",
+      "name": "web",
+      "source": ".claude/skills/web/SKILL.md",
+      "source_sha256": "bd4fab1b27a97c95dba024beb5fd63ef3f8248eb1ce6918e43697b6d4f1a4f75",
+      "description": "Web サイトや、書いた HTML / Markdown を、Herdr のアプリ内ブラウザ（web コマンド）でユーザーに見せるスキル。URL を横に開くとき、図・表・比較・設計の説明など端末の文字より 1 枚のページのほうが分かりやすいものを見せるときに使う。「web で開いて」「ブラウザで見せて」「横に出して」「HTML で見せて」「ページにして」「図にして見せて」「このサイト見せて」で使用。claude.ai の Artifact とは別物で、ユーザーが Artifact と言わない限りこちらを使う（公開した Artifact はフックが同じブラウザで自動で開く）。",
       "mode": "wrapper",
-      "codex_skill": "hview",
+      "codex_skill": "web",
       "note": "共通互換規約を介して元スキルを実行時参照する。"
     },
     {
@@ -85,8 +85,8 @@
     {
       "name": "simple-artifact",
       "source": ".claude/skills/simple-artifact/SKILL.md",
-      "source_sha256": "7c3ea43c15e1d50b03ce13bb2caab09f86e113e9f026cc0b1c8fb4ec39d32ed0",
-      "description": "Artifact を、文章を抑えて図解を中心にしたシンプルなページとして作るための決まり。claude.ai の Artifact を公開する Claude Code 用スキル。",
+      "source_sha256": "9cbdc59dde6ca1879993679d12646a8e6f6f072ed74121f85d614806e60daa92",
+      "description": "いむたろに見せる Artifact を、文章を抑えて図解を中心にした、シンプルで一瞬で理解できるページとして作るための決まり。Artifact を作る前に必ず読む（組み込みの artifact-design と一緒に、書き始める前に）。「/simple-artifact」「アーティファクト作って」「Artifact にして」「図解して」「図にして」「いつもの見た目で」で使用。手元のページを web で見せるときも、web スキルと合わせて読む。見た目を別に指定されたときは、その指定を優先する。",
       "mode": "deferred",
       "codex_skill": null,
       "note": "Artifact の公開は Claude Code の機能なので、Codex 側の入口はまだ作らない。本文を変えたら source_sha256 を更新する。"

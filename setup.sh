@@ -54,10 +54,8 @@ if [ -e "$HOME/.local/share/mise/shims/node" ]; then
     link "$HOME/.local/share/mise/shims/node" ~/.local/bin/node
 fi
 
-# hview: HTML / Markdown を Herdr の html-viewer ペインで開く（yazi で選べる）
-mkdir -p ~/.local/bin
-link "$DOTFILES_DIR/bin/hview" ~/.local/bin/hview
 # web: URL や手元の HTML / Markdown を Herdr のアプリ内ブラウザ（herdr-browser）で開く
+mkdir -p ~/.local/bin
 link "$DOTFILES_DIR/bin/web" ~/.local/bin/web
 
 # Codex 用のスクリプトは tomllib を使う（Python 3.11 以上）。macOS 標準の python3 は 3.9 なので使えない

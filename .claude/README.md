@@ -79,8 +79,8 @@ GitHub の操作（`gh pr merge` などや `gh api` の書き込み）に確認�
 
 | カテゴリ | スキル |
 |----------|--------|
-| ツール操作（CLI / API の知識） | `herdr-control`, `hview`, `ask-bridge` |
-| 見せ方の決まり（Artifact と hview のページの作り方） | `simple-artifact` |
+| ツール操作（CLI / API の知識） | `herdr-control`, `web`, `ask-bridge` |
+| 見せ方の決まり（Artifact と web で見せるページの作り方） | `simple-artifact` |
 | 作業の確認 | `verify` |
 | 学び方（対話の進め方の決まり） | `deep-read` |
 | 記録（外部サービスと会話履歴から Obsidian の Daily を書く） | `daily` |
