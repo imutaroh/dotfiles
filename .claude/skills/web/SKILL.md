@@ -17,7 +17,7 @@ web notes.md                 # Markdown は HTML に変換して開く（表・�
 
 - ブラウザは、実行したターミナルの Herdr のタブ専用。別のタブに切り替えると列ごと隠れ、戻ると出る
 - ファイルを書き直したら、もう一度 `web <同じファイル>` を実行する。タブは増えず、読み込み直す
-- 列の出し入れは `Cmd+Shift+B`。ブラウザの中は `Cmd+T` / `Cmd+W` / `Cmd+L` / `Cmd+R` / `Cmd+[` `Cmd+]` が Chrome と同じに効く
+- 列の出し入れは `Cmd+Shift+B`。端末から `Cmd+L` で列に入り、`Cmd+H` で端末へ戻る。ブラウザの中は `Cmd+T` / `Cmd+W` / `Cmd+L` / `Cmd+R` / `Cmd+[` `Cmd+]` / `Cmd+1〜9` が Chrome と同じに効き、入力欄の外では `j` `k`（スクロール）・`d` `u`（半画面）・`gg` `G`（先頭・末尾）が効く
 - `web: herdr-browser が無い` と出たら、ファイルのパスを伝えて止める
 - 状態は `herdr-browser status`（JSON。`shown` が列に出ているか、`tabs` が開いているページ）
 
