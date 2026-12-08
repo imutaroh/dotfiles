@@ -6,6 +6,8 @@
 
 # 自分が起動した claude からの呼び出しでは何もしない（要約の要約を作り続けないため）
 [ -z "${SESSION_SUMMARY_CHILD:-}" ] || exit 0
+# claude -p などの対話でない実行（エージェントが別に起こした会話）では作らない
+[ "${CLAUDE_CODE_ENTRYPOINT:-cli}" = cli ] || exit 0
 command -v jq >/dev/null 2>&1 || exit 0
 command -v claude >/dev/null 2>&1 || exit 0
 
@@ -46,9 +48,11 @@ system='あなたは、コーディングエージェントとの会話を、サ
 
 material=$(printf '[タイトル]\n%s\n\n[人の最近の発言（古い順）]\n%s\n\n[エージェントの最後の返答]\n%s\n\n[前回の要約]\n%s\n' "$title" "$prompts" "$reply" "$previous")
 
-# フックを切り、道具を渡さず、会話ログも残さない。90 秒で打ち切る（macOS には timeout が無い）
+# 設定・MCP・スキルを読ませず、道具も渡さず、会話ログも残さない（--setting-sources "" でフックも読まれない）。
+# 何も絞らないと、MCP の道具の説明などで 1 回 20 万トークンを超えた（2026-12-09 実測。絞ると約 600 + 材料の分）。
+# 90 秒で打ち切る（macOS には timeout が無い）
 summary=$(cd "$dir" && printf '%s' "$material" | SESSION_SUMMARY_CHILD=1 perl -e 'alarm 90; exec @ARGV' \
-  claude -p --model haiku --no-session-persistence --tools "" --settings '{"disableAllHooks":true}' --system-prompt "$system" 2>/dev/null \
+  claude -p --model haiku --no-session-persistence --tools "" --setting-sources "" --strict-mcp-config --disable-slash-commands --system-prompt "$system" 2>/dev/null \
   | grep -E '^(依頼|いま|次): ' | head -n 3)
 [ "$(grep -c . <<<"$summary")" -eq 3 ] && save "$summary"
 
