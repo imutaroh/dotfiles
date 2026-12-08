@@ -71,6 +71,7 @@
     "cmd-shift-i": "status-keys.issues",
     "cmd-shift-j": "status-keys.unread",
     "cmd-u": "mod.open:redpen",
+    "cmd-shift-o": "mod.open:overview",
     "cmd-alt-t": "mod.open:auto-title"
   },
   "layout:mine": {
