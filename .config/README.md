@@ -50,9 +50,17 @@ herdr-app do mod.open '{"name":"tab-autoname"}'
 | `pane-progress` | 付属 `pane` の複製。ペインの見出しに、エージェントのセッションのタイトルと、Claude Code のタスクの流れ（完了数、今の作業、残りの作業）を 1 行で出す。タスクが無いときは今の動作を出す |
 | `progress-panel` | サイドバーに、フォーカス中のペインの Claude Code セッションのタスクを全件並べる。全体像はここで見る |
 | `status-keys` | 付属 `workspace-status` の複製。右パネルの Files / Changes / Issues を Cmd+Shift+E / G / I で開閉する。パネルはターミナルの右に並べて出す（幅は mine.json の weight で、main 3 対 panel 2） |
-| `changes-gh` | 付属 `changes` の複製。差分を GitHub の配色にして長い行を折り返す |
+| `changes-gh` | 付属 `changes` の複製。差分を GitHub の配色にして長い行を折り返す。2026-12-08 から `mine` は下の `better-changes` を使うので、今は読み込まれない |
 | `files-img` | 付属 `files` の複製。画像ファイルを画像として表示する |
 | `toast-quiet` | 付属 `toast` の複製。エージェントの完了・入力待ちの通知は Herdr の中に出さない（better-alerts の macOS の通知と二重になり、アプリ内ブラウザも隠れるため）。エラーなどほかの通知は付属と同じに出す |
+
+ほかの人の mod（このリポジトリには入れず、`setup.sh` が手元の checkout から入れる）：
+
+| mod | 出どころ | 説明 |
+|-----|----------|------|
+| `better-changes`、`better-icons` | fork `imutaroh/herdr-mods`（上流は munza/herdr-mods、Apache-2.0） | 右パネルの Changes。変更ファイルを選ぶと中央のタブに差分が出て、⋮ のメニューで左右に並べられる。stage とコミットもできる（push はしない）。`better-icons` はファイルの種類ごとのアイコン。リンクではアイコンが出ないのでコピーで入れる |
+| `auto-title` | `~/repos/others/herdr-auto-title`（kryptamine/herdr-auto-title、MIT） | Cmd+Alt+T。タブ名を自動で付ける常駐プログラム（LLM を使わない）を入れるポップアップ。外すときは `~/Library/Application Support/herdr-auto-title/bin/herdr-auto-title desktop uninstall` |
+| `shortcuts` | `~/repos/others/tanu-dotfiles`（tanuuuuuuu/dotfiles、ライセンス無し） | Cmd+/。キー割り当てを日本語の説明つきで一覧にし、文字で絞り込む。キーは keys.json から読む。説明は checkout の `sheet.js` に書く（書き忘れた動作は一覧の最後に「説明なし」で出る） |
 
 `redpen` は会話ログの場所を端末のラベルから読む。ラベルは SessionStart フック（`.claude/scripts/hc-label-claude-session.sh`）が入れる。`setup.sh` は `~/.claude/settings.json` が既にあるとコピーしないので、そのときはこのフックを手で登録する。`jq` と `python3` も要る。
 

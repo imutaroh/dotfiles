@@ -32,8 +32,8 @@
     "cmd-alt-shift-down": "pane.swap:down",
     "f2": "tab.rename",
     "shift-f2": "space.rename",
-    "cmd-/": "app.help",
-    "cmd-shift-/": "app.help",
+    "cmd-/": "mod.open:shortcuts",
+    "cmd-shift-/": "mod.open:shortcuts",
     "cmd-b": "layout.toggle:sidebar",
     "cmd-shift-b": "layout.toggle:browser",
     "cmd-=": "app.zoom_in",
@@ -70,7 +70,8 @@
     "cmd-shift-g": "status-keys.changes",
     "cmd-shift-i": "status-keys.issues",
     "cmd-shift-j": "status-keys.unread",
-    "cmd-u": "mod.open:redpen"
+    "cmd-u": "mod.open:redpen",
+    "cmd-alt-t": "mod.open:auto-title"
   },
   "layout:mine": {
     "cmd-o": "mod.open:tab-groups"

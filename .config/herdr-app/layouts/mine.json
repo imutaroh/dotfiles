@@ -170,7 +170,7 @@
                       "id": "changes",
                       "type": "block",
                       "content": {
-                        "mod": "changes-gh"
+                        "mod": "better-changes"
                       }
                     },
                     {

@@ -167,12 +167,25 @@ if [ -d "$BETTER_ALERTS/mods/better-alerts" ]; then
     "$BETTER_ALERTS/helper/build.sh" "$BETTER_ALERTS/mods/better-alerts/bin"
   fi
 fi
+# better-changes（右パネルの Changes。中央のタブに差分を出し、左右に並べられる）と better-icons（そのファイルアイコン）も同じ fork の mod。
+# リンクではアイコンが読まれないので、fork の sync.sh でコピーする。fork を更新したら setup.sh をもう一度走らせる
+if [ -d "$HOME/repos/imutaroh/herdr-mods/better-changes/mods/better-changes" ]; then
+  sh "$HOME/repos/imutaroh/herdr-mods/better-icons/sync.sh"
+  sh "$HOME/repos/imutaroh/herdr-mods/better-changes/sync.sh"
+fi
+# auto-title（タブ名を自動で付ける常駐プログラムの入れ口。Cmd+Alt+T）は kryptamine/herdr-auto-title（MIT）の mod。
+# checkout があるときだけフォルダごとリンクする。常駐プログラム本体は、ポップアップの Install を押すと入る
+AUTO_TITLE="$HOME/repos/others/herdr-auto-title/mod/mods/auto-title"
+if [ -d "$AUTO_TITLE" ]; then
+  link "$AUTO_TITLE" ~/.config/herdr-app/mods/auto-title
+fi
 # アプリ内ブラウザ（herdr-browser と mod の browser-pane / browser-link）は tanuuuuuuu/dotfiles のもの。
 # ライセンスが無く再配布できないので、このリポジトリには入れない。手元の checkout（imutaro-local ブランチ。
 # 置き場所と目印の色だけ変えてある）があるときだけリンクし、Electron を入れる。layouts/mine.json の browser 列が使う
 TANU="$HOME/repos/others/tanu-dotfiles"
 if [ -x "$TANU/herdr-browser/herdr-browser" ]; then
-  for mod in browser-pane browser-link; do
+  # shortcuts（Cmd+/ のショートカット一覧）も同じ checkout から。自分のキーの説明は imutaro-local の sheet.js に足してある
+  for mod in browser-pane browser-link shortcuts; do
     link "$TANU/.config/herdr-app/mods/$mod" ~/.config/herdr-app/mods/$mod
   done
   link "$TANU/herdr-browser/herdr-browser" ~/.local/bin/herdr-browser
