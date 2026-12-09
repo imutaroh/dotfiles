@@ -24,6 +24,7 @@ brew "node"                   # Node.js / npm（Mason LSP: typescript-language-s
 brew "go"                     # Go 言語（Mason LSP: gopls）
 brew "gopls"                  # Go 言語サーバー（Claude Code の gopls-lsp プラグインが PATH から呼ぶ）
 brew "shellcheck"             # シェルスクリプトの静的検査
+brew "hugo"                   # 静的サイトジェネレーター（notes.imutaro.com をローカルで見る）
 
 # === macOS ユーティリティ ===
 brew "laishulu/homebrew/macism"   # IME 切り替え（Neovim で Normal モード時に英数へ）
