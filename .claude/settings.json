@@ -55,8 +55,6 @@
       "Bash(which:*)",
       "Read",
       "WebSearch",
-      "mcp__claude-artifacts__read_comments",
-      "mcp__claude-artifacts__read_all_comments",
       "Bash(git merge *)",
       "Bash(go version *)",
       "Bash(mise ls:*)",
