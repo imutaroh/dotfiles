@@ -14,7 +14,7 @@
           "id": "brand",
           "type": "block",
           "content": {
-            "mod": "workspace-chrome"
+            "mod": "chrome-clock"
           },
           "size": {
             "px": 46
@@ -48,16 +48,6 @@
               "min": 90
             }
           ]
-        },
-        {
-          "id": "clock",
-          "type": "block",
-          "content": {
-            "mod": "clock"
-          },
-          "size": {
-            "px": 40
-          }
         },
         {
           "id": "usage",
