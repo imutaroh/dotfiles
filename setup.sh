@@ -185,11 +185,11 @@ if [ -d "$AUTO_TITLE" ]; then
   link "$AUTO_TITLE" ~/.config/herdr-app/mods/auto-title
 fi
 # アプリ内ブラウザ（herdr-browser と mod の browser-pane / browser-link）は tanuuuuuuu/dotfiles のもの。
-# ライセンスが無く再配布できないので、このリポジトリには入れない。手元の checkout（imutaro-local ブランチ。
-# 置き場所と目印の色だけ変えてある）があるときだけリンクし、Electron を入れる。layouts/mine.json の browser 列が使う
+# ライセンスが無く再配布できないので、このリポジトリには入れない。手元の checkout（imutaro-pane ブランチ。
+# ブラウザの置き場所を、レイアウトの列からタブの中のペインに変えてある）があるときだけリンクし、Electron を入れる
 TANU="$HOME/repos/others/tanu-dotfiles"
 if [ -x "$TANU/herdr-browser/herdr-browser" ]; then
-  # shortcuts（Cmd+/ のショートカット一覧）も同じ checkout から。自分のキーの説明は imutaro-local の sheet.js に足してある
+  # shortcuts（Cmd+/ のショートカット一覧）も同じ checkout から。自分のキーの説明は同じブランチの sheet.js に足してある
   for mod in browser-pane browser-link shortcuts; do
     link "$TANU/.config/herdr-app/mods/$mod" ~/.config/herdr-app/mods/$mod
   done

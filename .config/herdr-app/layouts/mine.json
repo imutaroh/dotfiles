@@ -146,35 +146,6 @@
               }
             },
             {
-              "id": "browser",
-              "type": "column",
-              "children": [
-                {
-                  "id": "browser-slot",
-                  "type": "block",
-                  "content": {
-                    "mod": "browser-pane",
-                    "props": {
-                      "radius": 8
-                    }
-                  }
-                }
-              ],
-              "size": {
-                "weight": 2
-              },
-              "min": 320,
-              "hidden": true,
-              "background": "#15171d66",
-              "border": {
-                "width": 1,
-                "color": "#ffffff1f"
-              },
-              "radius": 16,
-              "shadow": "lg",
-              "padding": 8
-            },
-            {
               "id": "panel",
               "type": "column",
               "children": [

@@ -35,7 +35,7 @@
     "cmd-/": "mod.open:shortcuts",
     "cmd-shift-/": "mod.open:shortcuts",
     "cmd-b": "layout.toggle:sidebar",
-    "cmd-shift-b": "layout.toggle:browser",
+    "cmd-shift-b": "status-keys.browser",
     "cmd-=": "app.zoom_in",
     "cmd-+": "app.zoom_in",
     "cmd--": "app.zoom_out",

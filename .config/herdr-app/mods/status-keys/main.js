@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, agents, theme, run, window, layout, nextCommand } from "herdr";
+import { spaces, agents, theme, run, window, layout, nextCommand, exec, home } from "herdr";
 
 // Herdr 付属の workspace-status を複製して改変したもの（Apache-2.0。LICENSES/Herdr-Apache-2.0.txt を参照）。
 // 表示は元のまま、キーの受け口を足しただけ。
@@ -55,6 +55,8 @@ export default class WorkspaceStatus extends View {
         const c = await nextCommand();
         if (c === "cycle") cyclePanel();
         else if (c === "unread") nextWaiting();
+        // Cmd+Shift+B: 今見ているタブのアプリ内ブラウザのペインを出す／閉じる（herdr-browser が無ければ何も起きない）
+        else if (c === "browser") exec(`${home()}/.local/bin/herdr-browser`, ["toggle"], { timeout: 5000 }).catch(() => null);
         else if (PANELS.includes(c)) togglePanel(c);
         cx.notify();
       }
