@@ -50,6 +50,16 @@
           ]
         },
         {
+          "id": "clock",
+          "type": "block",
+          "content": {
+            "mod": "clock"
+          },
+          "size": {
+            "px": 40
+          }
+        },
+        {
           "id": "usage",
           "type": "block",
           "content": {

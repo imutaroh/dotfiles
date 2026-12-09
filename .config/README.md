@@ -51,6 +51,7 @@ herdr-app do mod.open '{"name":"tab-autoname"}'
 | `progress-panel` | サイドバーに、フォーカス中のペインの Claude Code セッションの要約（依頼・いま・次の 3 行）と、最後に送った文を出す。要約は Stop フック（`.claude/hooks/session-summary.sh`）が返答の終わるたびに Haiku に作らせる（数秒遅れる）。タスクがあればその下に並べる |
 | `overview` | Cmd+Shift+O で、全タブの Claude Code セッションの要約をタブグループ別に見るポップアップ。左の列に全体の要約（何が進んでいるか）とグループの一覧（名前・件数・そのグループの要約 1 行）、右の列に左で選んでいるグループのセッションを出す。要約のあるセッションはカード（Next・Now・Ask）、まだ無いセッションは 1 行。Next が自分の番のセッションに印を付け、件数を見出しに出す。`h` `l` でグループを、`j` `k` でセッションを移り、Enter でそのタブへ行く。カードの要約は `progress-panel` と同じ Stop フックのもの。全体とグループの要約は、画面を開いたときにカードの要約が前回から変わっていれば `digest.sh` が Haiku に作らせる（10 秒ほど。`~/.claude/state/overview-digest.json` に置く）。`claude` と `jq` が要る |
 | `usage-panel` | サイドバーの下に、Claude の使用量を 5 時間の枠と週の枠で出す。使った割合の棒、リセットまでの残り時間、このペースでリセットを迎えたときの割合の見込み。リセット前に上限へ届くペースなら「あと何時間で上限」を赤で出す。値は `.claude/statusline.sh` が `~/.claude/state/usage.json` に書き出したもの |
+| `clock` | サイドバーの使用量の上に、いまの時刻を秒まで出す（24 時間表記）。秒の境目に合わせて 1 秒ごとに描き直す |
 | `status-keys` | 付属 `workspace-status` の複製。右パネルの Files / Changes / Issues を Cmd+Shift+E / G / I で開閉する。パネルはターミナルの右に並べて出す（幅は mine.json の weight で、main 3 対 panel 2） |
 | `changes-gh` | 付属 `changes` の複製。差分を GitHub の配色にして長い行を折り返す。2026-12-08 から `mine` は下の `better-changes` を使うので、今は読み込まれない |
 | `files-img` | 付属 `files` の複製。画像ファイルを画像として表示する |
