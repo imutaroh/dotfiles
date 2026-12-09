@@ -78,8 +78,14 @@
       },
       "min": 44,
       "max": 480,
-      "background": "chrome",
-      "resizable": false
+      "resizable": false,
+      "background": "#15171d66",
+      "border": {
+        "width": 1,
+        "color": "#ffffff1f"
+      },
+      "radius": 16,
+      "shadow": "lg"
     },
     {
       "id": "work",
@@ -94,7 +100,14 @@
           "size": {
             "px": 42
           },
-          "window_drag": true
+          "window_drag": true,
+          "background": "#15171d66",
+          "border": {
+            "width": 1,
+            "color": "#ffffff1f"
+          },
+          "radius": 16,
+          "shadow": "md"
         },
         {
           "id": "work-body",
@@ -114,17 +127,17 @@
                     "height": 30,
                     "position": "top"
                   },
-                  "background": "background",
+                  "background": "#21252bd9",
                   "border": {
                     "width": 1,
-                    "color": "border"
+                    "color": "#ffffff14"
                   },
                   "focus": {
-                    "width": 1,
+                    "width": 2,
                     "color": "accent"
                   },
-                  "radius": 10,
-                  "gap": 8,
+                  "radius": 16,
+                  "gap": 10,
                   "lone": true
                 }
               },
@@ -140,7 +153,10 @@
                   "id": "browser-slot",
                   "type": "block",
                   "content": {
-                    "mod": "browser-pane"
+                    "mod": "browser-pane",
+                    "props": {
+                      "radius": 8
+                    }
                   }
                 }
               ],
@@ -148,7 +164,15 @@
                 "weight": 2
               },
               "min": 320,
-              "hidden": true
+              "hidden": true,
+              "background": "#15171d66",
+              "border": {
+                "width": 1,
+                "color": "#ffffff1f"
+              },
+              "radius": 16,
+              "shadow": "lg",
+              "padding": 8
             },
             {
               "id": "panel",
@@ -187,11 +211,17 @@
                 "weight": 2
               },
               "min": 280,
-              "hidden": true
+              "hidden": true,
+              "background": "#15171d66",
+              "border": {
+                "width": 1,
+                "color": "#ffffff1f"
+              },
+              "radius": 16,
+              "shadow": "lg"
             }
           ],
-          "padding": 8,
-          "gap": 8
+          "gap": 10
         },
         {
           "id": "status",
@@ -200,8 +230,14 @@
             "mod": "status-keys"
           },
           "size": {
-            "px": 28
-          }
+            "px": 30
+          },
+          "background": "#15171d66",
+          "border": {
+            "width": 1,
+            "color": "#ffffff1f"
+          },
+          "radius": 12
         },
         {
           "id": "tab-autoname",
@@ -214,22 +250,18 @@
           }
         }
       ],
-      "resizable": false
+      "resizable": false,
+      "gap": 10
     }
   ],
-  "background": "canvas",
   "terminal_padding": [
     14,
-    12
+    16
   ],
-  "divider": {
-    "width": 1,
-    "color": "border"
-  },
   "titlebar": "none",
   "traffic_lights": [
-    12,
-    16
+    24,
+    26
   ],
   "floating": [
     {
@@ -244,5 +276,28 @@
   "link_handlers": [
     "browser-link"
   ],
-  "toast": "toast-quiet"
+  "toast": "toast-quiet",
+  "colors": {
+    "canvas": "#00000000",
+    "chrome": "#00000000",
+    "background": "#282c3400",
+    "surface": "#24272ef7",
+    "raised": "#ffffff1c",
+    "hover": "#ffffff1a",
+    "selected": "#ffffff24",
+    "border": "#ffffff26",
+    "muted": "#ffffffb3",
+    "dim": "#ffffff80",
+    "popover": "#1a1c22eb"
+  },
+  "background": {
+    "gradient": [
+      "#6f7689",
+      "#1c1e24"
+    ],
+    "angle": 180
+  },
+  "terminal_opacity": 0,
+  "padding": 10,
+  "gap": 10
 }
