@@ -57,6 +57,7 @@ fi
 # web: URL や手元の HTML / Markdown を Herdr のアプリ内ブラウザ（herdr-browser）で開く
 mkdir -p ~/.local/bin
 link "$DOTFILES_DIR/bin/web" ~/.local/bin/web
+link "$DOTFILES_DIR/bin/b" ~/.local/bin/b
 
 # Codex 用のスクリプトは tomllib を使う（Python 3.11 以上）。macOS 標準の python3 は 3.9 なので使えない
 codex_python() {

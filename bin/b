@@ -1,0 +1,10 @@
+#!/bin/bash
+# b: Herdr のアプリ内ブラウザ（herdr-browser）を、このターミナルのタブに出す
+# 使い方:
+#   b                空のタブでブラウザを出す（すでにページがあれば、それを出すだけ）
+#   b <URL かファイル>  web と同じ（そのページを開く）
+set -euo pipefail
+
+if [ $# -gt 0 ]; then exec web "$@"; fi
+command -v herdr-browser >/dev/null || { echo "b: herdr-browser が無い（dotfiles の CLAUDE.md の「アプリ内ブラウザ」を参照）" >&2; exit 1; }
+exec herdr-browser open "" "${HC_TERMINAL_ID:-}"
