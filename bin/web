@@ -56,4 +56,5 @@ HTML
         esac ;;
 esac
 
-exec herdr-browser open "$url" "${HC_TERMINAL_ID:-}"
+# WEB_VERB は b コマンドが使う（here: 打ったターミナルのペインをブラウザに置き換える）
+exec herdr-browser "${WEB_VERB:-open}" "$url" "${HC_TERMINAL_ID:-}"

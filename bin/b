@@ -1,10 +1,16 @@
 #!/bin/bash
-# b: Herdr のアプリ内ブラウザ（herdr-browser）を、このターミナルのタブに出す
+# b: このターミナルのペインを、Herdr のアプリ内ブラウザ（herdr-browser）に置き換える
 # 使い方:
-#   b                空のタブでブラウザを出す（すでにページがあれば、それを出すだけ）
-#   b <URL かファイル>  web と同じ（そのページを開く）
+#   b                空のタブでブラウザにする
+#   b <URL かファイル>  そのページを開いてブラウザにする（URL やファイルの扱いは web と同じ）
+# 置き換えたターミナル（このシェル）は終わる。ブラウザを横に並べたいときは、先にペインを分割してから b を打つか、web を使う。
+# 置き換えずに web と同じ動き（右に分割して開く・既にあればタブを足す）になる場合:
+#   - 端末から直接打っていない（Claude Code などのプログラムから呼ばれた）
+#   - そのタブに、もうブラウザのペインがある（このときはブラウザへ入るだけ）
 set -euo pipefail
 
-if [ $# -gt 0 ]; then exec web "$@"; fi
 command -v herdr-browser >/dev/null || { echo "b: herdr-browser が無い（dotfiles の CLAUDE.md の「アプリ内ブラウザ」を参照）" >&2; exit 1; }
-exec herdr-browser open "" "${HC_TERMINAL_ID:-}"
+verb=open
+if [ -t 0 ] && [ -t 1 ] && [ -n "${HC_TERMINAL_ID:-}" ]; then verb=here; fi
+if [ $# -gt 0 ]; then WEB_VERB="$verb" exec web "$@"; fi
+exec herdr-browser "$verb" "" "${HC_TERMINAL_ID:-}"
