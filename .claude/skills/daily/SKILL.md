@@ -27,7 +27,7 @@ description: Obsidian の Daily ノートに、その日やったことを AI �
 
 ### 2. 調べる（読むだけ）
 
-GitHub・Slack・Linear・カレンダー・会話履歴は、数日分をまとめて集めてよい。Notion だけは 1 日ずつ引く（まとめて引くと上限で切れる）。どの日の出来事かは 1 件ずつ時刻で決める。
+GitHub・Slack・Linear・カレンダー・会話履歴は、数日分をまとめて集めてよい。Notion だけは 1 日ずつ引く（まとめて引くと上限の 50 件で切れる）。どの日の出来事かは 1 件ずつ時刻で決める。
 
 - **その日に起きたことで拾う。** PR の作成・マージ・レビュー、メッセージの投稿、ページの作成のように、時刻がその日のものを拾う。「最終更新がその日以降」で拾ったものは、後日の更新が混ざるので、作成・完了・マージの時刻を見て日を決め直す
 - **時刻は JST に直してから日を決める。** GitHub・Linear・Notion・会話履歴の時刻は UTC で返る
@@ -37,7 +37,7 @@ GitHub・Slack・Linear・カレンダー・会話履歴は、数日分をまと
 |---|---|
 | GitHub | 下のコマンド。自分の PR（作成・マージ）、レビューした PR、作った Issue、その日のイベント |
 | Slack | `slack_search_public` に `filters: "from:<@自分のID> on:YYYY-MM-DD"`、`sort: "timestamp"`、`include_context: false`。1 回 20 件までなので cursor で最後まで読む。自分の ID はツールの説明文に出ている。流れが要るスレッドだけ `slack_read_thread` で読む |
-| Notion | `notion-search` に `filters` の `created_by_user_ids: ["me"]` と `created_date_range`、もう 1 回は `edited_by_user_ids: ["me"]` と `last_edited_date_range`。1 日ずつ、範囲は前日〜翌日にして `page_size: 25` で引き、返った時刻を JST に直してその日のものだけ残す。件数が 25 ちょうどなら切れているので、報告に書く |
+| Notion | `notion-search` で 1 日ずつ 2 回引く。1 回目は `filters` に `edited_by_user_ids: ["me"]` と `last_edited_date_range`、`sort: "last_edited"`。2 回目は `created_by_user_ids: ["me"]` と `created_date_range`、`sort: "created"`。範囲は前日〜その日（翌日まで広げると、隣の日の結果で上限が埋まる）、`page_size: 50`、`max_highlight_length: 0`。返った時刻を JST に直してその日のものだけ残す。新しい順なので、50 件ちょうどで切れても失うのは古いほう。そのときは一覧の一番古い時刻より前は見られていないと報告に書く。データベースの行を一括で作った日は、その行で上限が埋まるので、行は「◯◯に N 件」の 1 項目にまとめる |
 | Linear | 接続されている Linear のサーバーすべてで `list_issues`。`assignee: "me"` と `creator: "me"` を別々に、`fields` に `createdAt`・`startedAt`・`completedAt` を入れて取り、その時刻で日を決める |
 | Google カレンダー | `list_events` に `startTime` / `endTime`（オフセット無しのローカル時刻）と `timeZone: "Asia/Tokyo"`。辞退した予定は載せない |
 | Claude Code の会話履歴 | 下のコマンド。本人の発言だけを抜き、どのフォルダで何を頼んだかを見る |
