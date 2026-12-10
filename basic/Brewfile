@@ -1,0 +1,26 @@
+# setup-basic.sh が入れる基本のアプリ。作者の Brewfile（リポジトリ直下）から選んだもの
+tap "laishulu/homebrew"
+
+# === シェル（basic/.zshrc が読む） ===
+brew "zsh-autosuggestions"    # 履歴から補完候補を表示
+brew "starship"               # プロンプト
+brew "direnv"                 # ディレクトリごとの環境変数
+brew "fzf"                    # ファジーファインダー（Ctrl+R で履歴検索）
+brew "zoxide"                 # cd の代替（よく行くディレクトリへ z で移動）
+
+# === エディタ（.config/nvim が使う） ===
+brew "neovim"
+brew "ripgrep"                # 高速 grep（Neovim の検索でも使う）
+brew "node"                   # Neovim の LSP（typescript-language-server, pyright 等）の導入に使う
+brew "laishulu/homebrew/macism"   # Neovim で Normal モードに戻ると IME を英数にする
+
+# === よく使うコマンド ===
+brew "gh"                     # GitHub CLI
+brew "tree"                   # ディレクトリ構造の表示
+brew "trash"                  # rm の代わりに（ゴミ箱へ移すので戻せる）
+
+# === GUI アプリ ===
+cask "ghostty"                # ターミナル（設定は .config/ghostty/config）
+cask "font-moralerspace"      # Ghostty の設定が使うフォント
+cask "raycast"                # ランチャー（Spotlight の代わり）
+cask "alt-tab"                # Windows 風のウィンドウ切り替え
