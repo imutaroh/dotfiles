@@ -7,6 +7,9 @@
 #   - git リポジトリの外のファイル（~/.claude/projects のメモ、scratchpad など）
 #   - main / master 以外のブランチ（worktree を含む）と、detached HEAD
 #   - gitignore されたパス（.claude/tmp の一時ファイルなど）
+#   - main への直接編集を認めたリポジトリ（git config --local claude.allowMainEdit true）。
+#     例: Obsidian Vault。設定はリポジトリの .git/config に入り、追跡されない
+#     （クローンしたリポジトリが自分で例外を名乗れないように、追跡されるファイルでは判定しない）
 # 止めるとき: 理由を stderr に出して終了コード 2。Claude Code はその文を Claude に返す。
 # jq が無い・入力が読めないなど、判定できないときは止めない（終了コード 0）。
 
@@ -46,6 +49,10 @@ case "$branch" in
 esac
 
 if git -C "$top" check-ignore -q "$path" 2>/dev/null; then
+    exit 0
+fi
+
+if [ "$(git -C "$top" config --local --bool claude.allowMainEdit 2>/dev/null)" = "true" ]; then
     exit 0
 fi
 

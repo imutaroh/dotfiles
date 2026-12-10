@@ -33,7 +33,7 @@ macOS 用の個人設定ファイル管理リポジトリ。
   - `claude plugin validate .claude/skills`: スキルの frontmatter。YAML が壊れていると 1 で終わる
   - `(rc=0; for m in .claude/mods/*/; do claude plugin test "$m" && claude plugin validate "$m" || rc=1; done; exit $rc)`: mod のテストとマニフェスト
   - Codex の点検（`python3 setup-codex-skills.py --check`・`bash .codex/scripts/check-parity.sh --quick`）は、Claude Code だけで運用しているあいだは走らせない。ファイルは残してある
-- `.claude/hooks/block-main-edit.sh` が、git リポジトリの main / master の作業ツリーでの Edit / Write を止める（gitignore されたパスは通す）。`~/.claude/skills` などのリンク先は main なので、そこを直すときも worktree で直す
+- `.claude/hooks/block-main-edit.sh` が、git リポジトリの main / master の作業ツリーでの Edit / Write を止める（gitignore されたパスと、`git config --local claude.allowMainEdit true` を入れたリポジトリは通す。Obsidian Vault に設定済み）。`~/.claude/skills` などのリンク先は main なので、そこを直すときも worktree で直す
 - 予定タスクの見直し: 長く回しているセッションでは、区切りで `/tasks` を開く。そのセッションの予定と `/loop` が出る。繰り返しはセッションが動いているあいだ最大 30 日残る。止めたはずのものや、期限の切れたものが残っていたら消す
 - PR は `/ship`（コミット → push → PR → `/code-review` → watch）か `/steward`（開いてある PR の watch だけ）で出してよい。このリポジトリは公開なので、`/ship` は未コミットの変更をコミットしない。worktree（`.claude/worktrees/<名前>`）のブランチで先にコミットしてから `/ship` する。`/ship` の前に上の確認を通す。watch の間はセッションを開いたまま前面に置き、ブランチを切り替えない（Esc・`/clear`・ブランチ切り替えで終わる。止めるときは `/ship stop`）。auto-merge は有効にしない。マージは本人がやる
 - いつ `/verify`・refuter・`/ship` を使うかの例は [.claude/README.md](.claude/README.md) の「いつ何を使うか（使用例）」
