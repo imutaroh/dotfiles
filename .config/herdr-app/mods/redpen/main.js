@@ -24,6 +24,7 @@ const LAST = "redpen.last";
 const DRAFTS = "redpen.drafts"; // shared: { <transcript path>: { comments: [[row key, text], ...] } }, newest last
 const DRAFTS_KEPT = 30;
 const POLL_MS = 4000;
+const SEND_TIMEOUT_MS = 90_000; // Longer than hc send's 60 s hold for an unsent draft
 const QUOTE_LINES = 5;
 const QUOTE_LINE_CHARS = 200;
 const PROMPT_CHARS = 600;
@@ -376,7 +377,14 @@ export default class Redpen extends View {
     this.sending = true;
     this.sendError = null;
     cx.spawn(async (cx) => {
-      const r = await hc(["send", this.terminal, text]);
+      let r;
+      try {
+        // hc send holds the text while you have unsent text in Claude's input, up to 60 s after your
+        // last key there. hc() stops hc at 30 s, which cancelled the send, so allow past that hold.
+        r = await exec("hc", ["send", this.terminal, text], { timeout: SEND_TIMEOUT_MS });
+      } catch (err) {
+        r = { code: -1, stderr: `${err?.message ?? err}. Your comments are kept.` };
+      }
       this.sending = false;
       if (r.code === 0) {
         this.comments = new Map();
