@@ -20,15 +20,6 @@
       "note": "私的スキルのため Codex 側の入口を作らない。本文を変えたら source_sha256 を更新する。"
     },
     {
-      "name": "ask-bridge",
-      "source": ".claude/skills/ask-bridge/SKILL.md",
-      "source_sha256": "1ea9ccea3b08dbb73951bd494c6f71f56b68feb32fb59e0f8573041edf67e1b3",
-      "description": "Herdr のタブの Claude Code から Grok Bot の herdr ボット（claude-bridge Webhook）に調べものを頼む Claude Code 用スキル。",
-      "mode": "deferred",
-      "codex_skill": null,
-      "note": "返事が Herdr 経由で Claude Code のタブに届く前提のスキルなので、Codex 側の入口はまだ作らない。本文を変えたら source_sha256 を更新する。"
-    },
-    {
       "name": "ctx-agent-history-search",
       "source": ".claude/skills/ctx-agent-history-search/SKILL.md",
       "source_sha256": "d76cd55f506f6d8605f2fed933a16e4ab995b3a4ab8e6d96bfd84d469872b3d6",
@@ -45,6 +36,15 @@
       "mode": "wrapper",
       "codex_skill": "deep-read",
       "note": "共通互換規約を介して元スキルを実行時参照する。"
+    },
+    {
+      "name": "grok",
+      "source": ".claude/skills/grok/SKILL.md",
+      "source_sha256": "351e503512d4cf3926009c92cde49e6ca4257b14fbaede96e0ab2de0ab3e9327",
+      "description": "X の投稿・アカウント・スレッドを Grok Build の CLI（grok）の X Search で調べる Claude Code 用スキル。",
+      "mode": "deferred",
+      "codex_skill": null,
+      "note": "Codex から使う需要がまだ無いので、Codex 側の入口は作らない。本文を変えたら source_sha256 を更新する。"
     },
     {
       "name": "herdr-control",
