@@ -40,7 +40,7 @@
     {
       "name": "grok",
       "source": ".claude/skills/grok/SKILL.md",
-      "source_sha256": "351e503512d4cf3926009c92cde49e6ca4257b14fbaede96e0ab2de0ab3e9327",
+      "source_sha256": "6d25589f6301adc198552d97213f9c86c6b8eb25f0916ac67e1c49cc9e4e00db",
       "description": "X の投稿・アカウント・スレッドを Grok Build の CLI（grok）の X Search で調べる Claude Code 用スキル。",
       "mode": "deferred",
       "codex_skill": null,
