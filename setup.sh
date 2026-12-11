@@ -190,13 +190,11 @@ fi
 # ブラウザの置き場所を、レイアウトの列からタブの中のペインに変えてある）があるときだけリンクし、Electron を入れる
 TANU="$HOME/repos/others/tanu-dotfiles"
 if [ -x "$TANU/herdr-browser/herdr-browser" ]; then
-  # shortcuts（Cmd+/ のショートカット一覧）も同じ checkout から。自分のキーの説明は同じブランチの sheet.js に足してある
-  for mod in browser-pane browser-link shortcuts; do
-    link "$TANU/.config/herdr-app/mods/$mod" ~/.config/herdr-app/mods/$mod
-  done
+  # Electron と mod の browser-pane / browser-link は、checkout の install.sh が入れる（mods フォルダへのリンクも張る）
+  sh "$TANU/herdr-browser/install.sh"
   link "$TANU/herdr-browser/herdr-browser" ~/.local/bin/herdr-browser
-  [ -x "$TANU/herdr-browser/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" ] \
-    || (cd "$TANU/herdr-browser" && npm install && node node_modules/electron/install.js)
+  # shortcuts（Cmd+/ のショートカット一覧）も同じ checkout から。自分のキーの説明は同じブランチの sheet.js に足してある
+  link "$TANU/.config/herdr-app/mods/shortcuts" ~/.config/herdr-app/mods/shortcuts
 fi
 
 # yazi は yazi.toml のみ管理（keymap / theme を足すときはここにも追加）
