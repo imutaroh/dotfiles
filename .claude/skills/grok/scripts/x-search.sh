@@ -36,16 +36,20 @@ command -v jq >/dev/null 2>&1 || { echo "jq がありません" >&2; exit 1; }
 prompt="X Search を使って、次のことを X（旧 Twitter）で調べてください。
 - 取り上げる投稿には、投稿の URL・投稿者の @ID・投稿日時（日本時間）を付ける
 - 見つからなかったことは「見つからなかった」と書き、推測で埋めない
+- X Search は合わせて 3 回までにする。0 件なら条件を 1 回だけ変えて試し、それでも 0 件なら探すのをやめて「見つからなかった」と答える
 - 答えは日本語で、最初に結論を 1〜2 行で書く
 
 調べること: $query"
 
 work="${TMPDIR:-/tmp}/grok-x-search"
 mkdir -p "$work"
-err="$work/stderr.txt"
+err=$(mktemp "$work/stderr.XXXXXX")
+trap 'rm -f "$err"' EXIT
 
-args=(-p "$prompt" --output-format json --max-turns 8 --no-memory --no-subagents
-      --disallowed-tools "run_terminal_cmd,search_replace,task")
+# X Search 以外の道具を外す。ファイルを読む道具が残っていると、手元のファイルの中身が xAI に送られうる。
+# Web 検索も外す。x.com を Web 経由で開き直す遠回りで、費用が数倍になったため
+args=(-p "$prompt" --output-format json --max-turns 4 --no-memory --no-subagents --disable-web-search
+      --disallowed-tools "run_terminal_cmd,search_replace,write,read_file,grep,list_dir,todo_write,web_search,web_fetch,search_tool,task,get_task_output,wait_tasks,kill_command_or_subagent")
 [ -n "$effort" ] && args+=(--reasoning-effort "$effort")
 
 set +e
