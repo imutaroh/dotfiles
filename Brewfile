@@ -23,6 +23,7 @@ brew "mise"                   # ランタイムバージョン管理（Node / Py
 brew "node"                   # Node.js / npm（Mason LSP: typescript-language-server, pyright 等）
 brew "go"                     # Go 言語（Mason LSP: gopls）
 brew "gopls"                  # Go 言語サーバー（Claude Code の gopls-lsp プラグインが PATH から呼ぶ）
+brew "golangci-lint"          # Go の lint をまとめて流す道具（polaris の lint 導入の検討用）
 brew "shellcheck"             # シェルスクリプトの静的検査
 brew "hugo"                   # 静的サイトジェネレーター（notes.imutaro.com をローカルで見る）
 
