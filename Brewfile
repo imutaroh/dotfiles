@@ -38,9 +38,7 @@ brew "poppler"                # PDF の変換・抽出（pdftoppm / pdftotext）
 # RunCat は App Store から手動インストール: https://apps.apple.com/jp/app/runcat/id1429033973
 cask "alt-tab"
 cask "antigravity-cli"        # Google Antigravity CLI（agy -p で Claude Code から Gemini を呼ぶ）
-cask "aqua-voice"
 cask "arc"
-cask "blender"
 # cask "capsomnia"  # caskが存在しないため手動インストール: https://capsomnia.com/ja/ からpkgをDL
 cask "claude"                 # Claude デスクトップアプリ
 cask "cleanshot"
@@ -52,7 +50,6 @@ cask "font-moralerspace"
 cask "ghostty"
 cask "google-chrome"
 cask "grok-bot"               # xAI の Grok Bot（既存の Grok Bot.app は .dmg 直入れ。brew 管理に移すなら brew install --cask --adopt grok-bot）
-cask "handy"                  # ローカル音声入力（OSS・Whisper large-v3-turbo で日本語）
 cask "herdr-app"              # Herdr デスクトップアプリ（herdr-core の hc は公式 install.sh で ~/.local/bin に入れる。brew 無し）
 cask "karabiner-elements"    # BTキーボード接続時に内蔵キーボードを無効化
 cask "linear"
