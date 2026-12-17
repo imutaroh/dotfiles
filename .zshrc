@@ -81,6 +81,13 @@ y() {
 alias c='claude'
 # cm: 司令塔の会話（.claude/agents/master.md）として Claude を起動する
 alias cm='claude --agent master'
+# claude-events: MCP イベント（サーバーからの通知を Claude が購読する機能。ベータ）を、この起動だけ有効にする
+#   イベントに対応した HTTP / stdio の MCP サーバー用。claude.ai のコネクタは対象外
+#   イベントには他人が書いた文（プロンプトインジェクション）が入りうる。席を外していても、Claude は今の権限のままイベントに反応しうる
+#   常時は有効にしない。Code Mode は切って起動する。出典: https://code.claude.com/docs/en/mcp
+claude-events() {
+  CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0 claude "$@"
+}
 # icat: ターミナルに画像を表示（herdr 越しだと自動判定を誤るので kitty protocol を明示）
 alias icat='chafa -f kitty'
 # codex-hud: Codex の隣ペインに Claude Code 風の複数行ステータス（ctx / 5h / 7d バー）を出す
