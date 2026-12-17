@@ -10,7 +10,7 @@ import { spaces, panes, run, openOverlay, closeOverlay, theme, window, shared, s
 // Each name starts with the number Cmd+number goes to.
 //
 // One folder, four views, chosen by props:
-//   Tab bar   click a chip to fold or unfold it, right-click it to edit; drag tabs and chips to move them
+//   Tab bar   click a chip to fold or unfold it, right-click it to edit; drag tabs and chips to move them (a line shows where a tab lands, see placeTab)
 //   Tab menu  right-click a tab: the shipped items, plus moving it between groups
 //   Picker    mod.open (Cmd+O in keys.json): a number moves the tab, f folds, n creates, e edits, x removes,
 //             Shift+J / Shift+K reorder the groups
@@ -159,6 +159,29 @@ function ensureGroup(name) {
   return { next: { ...s, groups: [...s.groups, { id: gid, name, color, folded: false }] }, gid };
 }
 
+// Where a dropped tab lands. `to` is a chip ({ group }) or a tab ({ tab }), and `after` says which half it was dropped on.
+// The gap between a chip and its first tab and the gaps between a group's tabs are inside the group;
+// the gap before a chip and the gap after a group's last tab are outside it.
+// Returns the space's tab ids in their new order, and the tab's group (null: none).
+function placeTab(ids, tabs, tabId, to) {
+  const gid = to.group ?? tabs[to.tab];
+  const members = gid ? ids.filter((id) => tabs[id] === gid) : [];
+  const rest = ids.filter((id) => id !== tabId);
+  let at, group;
+  if (to.group) {
+    const first = members.find((id) => id !== tabId);
+    at = first ? rest.indexOf(first) : ids.indexOf(tabId);
+    group = to.after ? gid : null;
+  } else {
+    at = rest.indexOf(to.tab) + (to.after ? 1 : 0);
+    group = gid && !(to.after && to.tab === members.at(-1)) ? gid : null;
+  }
+  rest.splice(at, 0, tabId);
+  return { order: rest, group };
+}
+
+const afterMiddle = (e) => (e.local_position?.x ?? 0) > (e.bounds?.width ?? Infinity) / 2;
+
 function moveGroup(gid, to, space) {
   const s = state();
   const ids = space.tabs.map((t) => t.id);
@@ -282,25 +305,40 @@ class Bar {
     localStorage.setItem("panels", JSON.stringify(this.panels));
   }
 
-  // A drop: a tab joins the group it lands in, and dropping it on an ungrouped tab takes it out.
+  // A drop: a chip's group moves, a tab goes where placeTab says.
   drop(from, to, space) {
     if (from.group) return moveGroup(from.group, to, space);
-    if (to.group) return join(from.tab, to.group);
     const s = state();
+    const { order, group } = placeTab(space.tabs.map((t) => t.id), s.tabs, from.tab, to);
     const tabs = { ...s.tabs };
-    const g = groupOf(s, to.tab);
-    if (g) tabs[from.tab] = g.id;
+    if (group) tabs[from.tab] = group;
     else delete tabs[from.tab];
-    run("tab.move", { id: from.tab, index: space.tabs.findIndex((x) => x.id === to.tab) + 1 });
+    applyOrder(space, order);
     const next = { ...s, tabs };
     setShared(KEY, next);
     putAway(from.tab, next);
+  }
+
+  // While a tab is dragged, a line shows where it would land.
+  hover(to, e, cx) {
+    const target = this.pressed?.tab && this.pressed.tab !== to.tab ? { ...to, after: afterMiddle(e) } : null;
+    if (JSON.stringify(target) === JSON.stringify(this.target ?? null)) return;
+    this.target = target;
+    cx.notify();
+  }
+
+  endDrag(cx) {
+    this.pressed = null;
+    if (!this.target) return;
+    this.target = null;
+    cx.notify();
   }
 
   render() {
     const t = theme();
     const s = state();
     const space = spaces().find((p) => p.active);
+    const line = (after) => div().absolute().top(3).bottom(3).w(2).rounded(1).bg(t.accent).when(after, (el) => el.right(-3)).when(!after, (el) => el.left(-3));
     const shown = inOrder(space?.tabs ?? [], s);
     // The number Cmd+N (tab.select:N) goes to: settled tabs are skipped, in the real order. Only 1-9 have a key.
     const numbers = new Map((space?.tabs ?? []).filter((x) => !x.settled).slice(0, 9).map((x, i) => [x.id, i + 1]));
@@ -320,36 +358,40 @@ class Bar {
         .when(c.status === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(c.status === "blocked" || c.status === "done", (el) => el.child(div().size(6).flex_none().rounded(3).bg(t[c.status])))
         .when(c.active, (el) => el.child(div().id(`close-${c.id}`).flex_none().text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
-      return v_flex().id(`tab-${c.id}`).h(29).w(TAB_WIDTH).rounded(7).flex_none().text_size(12.8)
+      return v_flex().id(`tab-${c.id}`).relative().h(29).w(TAB_WIDTH).rounded(7).flex_none().text_size(12.8)
         .border(1).border_color(c.active ? t.border : idle).bg(c.active ? t.raised : idle).text_color(c.active ? t.foreground : t.muted)
         .hover((s) => s.bg(t.hover))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = { tab: c.id }; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
-        .on_mouse_up("left", () => {
+        .on_mouse_move((e, cx) => this.hover({ tab: c.id }, e, cx))
+        .on_mouse_up("left", (e) => {
           const from = this.pressed; this.pressed = null;
-          if (from && from.tab !== c.id) this.drop(from, { tab: c.id }, space);
+          if (from && from.tab !== c.id) this.drop(from, { tab: c.id, after: afterMiddle(e) }, space);
           else run("tab.select", { id: c.id });
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: KEY, kind: "popup", width: 240, props: { target: { id: c.id, space: space.id } } }); })
         .child(row)
-        .child(paneLine(t, c, tabPanes));
+        .child(paneLine(t, c, tabPanes))
+        .when(this.target?.tab === c.id, (el) => el.child(line(this.target.after)));
     };
     const block = (g, members) => {
       const color = COLORS[g.color] ?? t.accent;
       const away = members.filter((m) => hidden(m, g));
       const visible = members.filter((m) => !hidden(m, g));
       const status = ["done", "working"].find((st) => away.some((m) => m.status === st));
-      const chip = h_flex().id(`chip-${g.id}`).h(23).px(8).gap(5).flex_none().items_center().rounded(6)
+      const chip = h_flex().id(`chip-${g.id}`).relative().h(23).px(8).gap(5).flex_none().items_center().rounded(6)
         .bg(color).text_color("#15171d").text_size(11.5).font_semibold().cursor_pointer()
         .hover((s) => s.opacity(0.85))
         .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.pressed = { group: g.id }; })
-        .on_mouse_up("left", () => {
+        .on_mouse_move((e, cx) => this.hover({ group: g.id }, e, cx))
+        .on_mouse_up("left", (e) => {
           const from = this.pressed; this.pressed = null;
           if (from?.group === g.id) setFolded(g.id, !g.folded);
-          else if (from) this.drop(from, { group: g.id }, space);
+          else if (from) this.drop(from, { group: g.id, after: afterMiddle(e) }, space);
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: KEY, ...EDITOR, props: { group: g.id } }); })
         .child(div().max_w(120).truncate().child(g.name))
-        .when(g.folded, (el) => el.child(div().opacity(0.8).font_medium().child(String(members.length))));
+        .when(g.folded, (el) => el.child(div().opacity(0.8).font_medium().child(String(members.length))))
+        .when(this.target?.group === g.id, (el) => el.child(line(this.target.after)));
       return h_flex().id(`block-${g.id}`).h(33).gap(3).flex_none().items_center().rounded(9)
         .when(visible.length > 0, (el) => el.px(3).bg(`${color}26`))
         .child(chip)
@@ -383,7 +425,8 @@ class Bar {
         }).child(svg(panelIcon).size(14)).child(label);
     };
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
-      .on_mouse_up("left", () => { this.pressed = null; })
+      .on_mouse_up("left", (_e, cx) => this.endDrag(cx))
+      .on_hover((hovered, cx) => { if (!hovered) this.endDrag(cx); })
       .on_scroll_wheel((e) => { if (Math.abs(e.delta.y) >= 1) run(e.delta.y > 0 ? "tab.prev" : "tab.next"); })
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().children(strip))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
