@@ -180,6 +180,14 @@ function placeTab(ids, tabs, tabId, to) {
   return { order: rest, group };
 }
 
+// A drop in a gap, or in the empty bar after the tabs, goes to the nearest edge: before the first slot
+// (a chip or a tab, in bar order) whose middle is right of the pointer, else after the last one.
+function gapTarget(slots, x) {
+  const next = slots.find((s) => s.x + s.width / 2 > x);
+  if (next) return { ...next.to, after: false };
+  return slots.length ? { ...slots.at(-1).to, after: true } : null;
+}
+
 const afterMiddle = (e) => (e.local_position?.x ?? 0) > (e.bounds?.width ?? Infinity) / 2;
 
 function moveGroup(gid, to, space) {
@@ -255,6 +263,7 @@ function find(node, id) {
 class Bar {
   constructor(cx) {
     this.pressed = null;
+    this.slots = new Map();
     this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}");
     cx.timer.every(1000, () => {
       const s = prune(state());
@@ -321,10 +330,25 @@ class Bar {
 
   // While a tab is dragged, a line shows where it would land.
   hover(to, e, cx) {
-    const target = this.pressed?.tab && this.pressed.tab !== to.tab ? { ...to, after: afterMiddle(e) } : null;
+    if (e.bounds) this.slots.set(JSON.stringify(to), { to, x: e.bounds.x, width: e.bounds.width });
+    this.aim(this.pressed?.tab && this.pressed.tab !== to.tab ? { ...to, after: afterMiddle(e) } : null, cx);
+  }
+
+  aim(target, cx) {
     if (JSON.stringify(target) === JSON.stringify(this.target ?? null)) return;
     this.target = target;
     cx.notify();
+  }
+
+  // The pointer in a gap between tabs and chips, where none of them gets the event. Slots are where each
+  // was last drawn, as their own mouse events reported; a drag passes over them on its way.
+  gap(e) {
+    const from = this.pressed?.tab;
+    const x = e.position?.x;
+    if (!from || x === undefined) return null;
+    const slots = this.shownSlots.map((k) => this.slots.get(k)).filter(Boolean).sort((a, b) => a.x - b.x);
+    if (slots.some((s) => x >= s.x && x <= s.x + s.width)) return null;
+    return gapTarget(slots.filter((s) => s.to.tab !== from), x);
   }
 
   endDrag(cx) {
@@ -340,6 +364,7 @@ class Bar {
     const space = spaces().find((p) => p.active);
     const line = (after) => div().absolute().top(3).bottom(3).w(2).rounded(1).bg(t.accent).when(after, (el) => el.right(-3)).when(!after, (el) => el.left(-3));
     const shown = inOrder(space?.tabs ?? [], s);
+    this.shownSlots = [];
     // The number Cmd+N (tab.select:N) goes to: settled tabs are skipped, in the real order. Only 1-9 have a key.
     const numbers = new Map((space?.tabs ?? []).filter((x) => !x.settled).slice(0, 9).map((x, i) => [x.id, i + 1]));
     this.followClose(s);
@@ -347,6 +372,7 @@ class Bar {
     const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", stop).on_click(action).child(label);
     const item = (c, inGroup) => {
+      this.shownSlots.push(JSON.stringify({ tab: c.id }));
       const tabPanes = panes().filter((p) => p.tab === c.id);
       const program = tabPanes.find((p) => p.program?.agent)?.program ?? tabPanes[0]?.program;
       const name = /^tb\d+$/.test(c.name) ? program?.name ?? "Terminal" : c.name;
@@ -361,7 +387,7 @@ class Bar {
       return v_flex().id(`tab-${c.id}`).relative().h(29).w(TAB_WIDTH).rounded(7).flex_none().text_size(12.8)
         .border(1).border_color(c.active ? t.border : idle).bg(c.active ? t.raised : idle).text_color(c.active ? t.foreground : t.muted)
         .hover((s) => s.bg(t.hover))
-        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = { tab: c.id }; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
+        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = { tab: c.id }; this.hover({ tab: c.id }, e, cx); if (e.click_count === 2) run("tab.rename", { id: c.id }); })
         .on_mouse_move((e, cx) => this.hover({ tab: c.id }, e, cx))
         .on_mouse_up("left", (e) => {
           const from = this.pressed; this.pressed = null;
@@ -375,6 +401,7 @@ class Bar {
     };
     const block = (g, members) => {
       const color = COLORS[g.color] ?? t.accent;
+      this.shownSlots.push(JSON.stringify({ group: g.id }));
       const away = members.filter((m) => hidden(m, g));
       const visible = members.filter((m) => !hidden(m, g));
       const status = ["done", "working"].find((st) => away.some((m) => m.status === st));
@@ -428,7 +455,10 @@ class Bar {
       .on_mouse_up("left", (_e, cx) => this.endDrag(cx))
       .on_hover((hovered, cx) => { if (!hovered) this.endDrag(cx); })
       .on_scroll_wheel((e) => { if (Math.abs(e.delta.y) >= 1) run(e.delta.y > 0 ? "tab.prev" : "tab.next"); })
-      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().children(strip))
+      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar()
+        .on_mouse_move((e, cx) => { const to = this.gap(e); if (to) this.aim(to, cx); })
+        .on_mouse_up("left", (e) => { const to = this.gap(e); if (to) { this.drop(this.pressed, to, space); this.pressed = null; } })
+        .children(strip))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
       .children(PANEL_BUTTONS.filter((b) => enabled.includes(b.id)).map((b) => panelButton(b.id, b.label, b.icon)))
       .when(w?.buttons, (el) => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))

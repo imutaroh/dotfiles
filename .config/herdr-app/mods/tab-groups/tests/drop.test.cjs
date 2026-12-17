@@ -24,12 +24,13 @@ function load(names, groups, tabs) {
     View: class {}, spaces: () => [space], run, shared: (k) => store[k], setShared: (k, v) => { store[k] = v; },
     machines: () => [{ layout: "ready" }], panes: () => [],
   };
-  const { Bar } = new Function(...Object.keys(stubs), source + "\nreturn { Bar };")(...Object.values(stubs));
+  const { Bar, gapTarget } = new Function(...Object.keys(stubs), source + "\nreturn { Bar, gapTarget };")(...Object.values(stubs));
   const bar = Object.create(Bar.prototype);
   return {
     drop: (from, to) => bar.drop(from, to, space),
     order: () => space.tabs.map((t) => t.id),
     groupOf: (id) => store["tab-groups"].tabs[id] ?? null,
+    dropInGap: (from, slots, x) => bar.drop(from, gapTarget(slots, x), space),
   };
 }
 
@@ -97,4 +98,43 @@ test("an ungrouped tab dropped on another ungrouped tab goes on the side it was 
   const h = setup();
   h.drop({ tab: "end" }, { tab: "master", after: false });
   assert.deepEqual(h.order(), ["L1", "L2", "W1", "W2", "W3", "end", "master"]);
+});
+
+// Folded Later shows only its chip: [Later] [work W1 W2 W3] master end, each slot 100 wide with a 3px gap.
+const SLOTS = [{ group: "later" }, { group: "work" }, { tab: "W1" }, { tab: "W2" }, { tab: "W3" }, { tab: "master" }, { tab: "end" }]
+  .map((to, i) => ({ to, x: 10 + i * 103, width: 100 }));
+
+test("dropped in the gap before the first chip, a tab goes leftmost and out of every group", () => {
+  const h = setup();
+  h.dropInGap({ tab: "end" }, SLOTS, 5);
+  assert.deepEqual(h.order(), ["end", "L1", "L2", "W1", "W2", "W3", "master"]);
+  assert.equal(h.groupOf("end"), null);
+});
+
+test("dropped in the gap between two groups, a tab goes between them and out of both", () => {
+  const h = setup();
+  h.dropInGap({ tab: "end" }, SLOTS, 111);
+  assert.deepEqual(h.order(), ["L1", "L2", "end", "W1", "W2", "W3", "master"]);
+  assert.equal(h.groupOf("end"), null);
+});
+
+test("dropped in the gap between a chip and its first tab, a tab joins the group there", () => {
+  const h = setup();
+  h.dropInGap({ tab: "end" }, SLOTS, 214);
+  assert.deepEqual(h.order(), ["L1", "L2", "end", "W1", "W2", "W3", "master"]);
+  assert.equal(h.groupOf("end"), "work");
+});
+
+test("dropped in the gap after a group's last tab, a tab goes after the group and out of it", () => {
+  const h = setup();
+  h.dropInGap({ tab: "end" }, SLOTS, 523);
+  assert.deepEqual(h.order(), ["L1", "L2", "W1", "W2", "W3", "end", "master"]);
+  assert.equal(h.groupOf("end"), null);
+});
+
+test("dropped in the empty bar after the tabs, a tab goes rightmost", () => {
+  const h = setup();
+  h.dropInGap({ tab: "W1" }, SLOTS, 2000);
+  assert.deepEqual(h.order(), ["L1", "L2", "W2", "W3", "master", "end", "W1"]);
+  assert.equal(h.groupOf("W1"), null);
 });
