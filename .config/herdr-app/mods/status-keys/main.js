@@ -143,7 +143,7 @@ const pause = () => exec("sleep", ["0.2"]); // 動かした結果が端末の桁
 const size = async terminal => { const t = JSON.parse((await hc(["get", terminal, "--json"])).stdout); return { w: t.cols, h: t.rows }; };
 const near = (tree, area) => Math.abs(tree.w - area.w) <= 4 + tree.slack.w && Math.abs(tree.h - area.h) <= 4 + tree.slack.h;
 
-// Cmd+Ctrl+E: 今見ているタブのペインを等分する。同じ分割に並ぶペイン（と、ペインのかたまり）を同じ大きさにそろえる。
+// Cmd+Opt+E: 今見ているタブのペインを等分する。同じ分割に並ぶペイン（と、ペインのかたまり）を同じ大きさにそろえる。
 // Herdr にあるのは境界を px だけ動かす pane.resize だけなので、端末の桁と行を測る → 動かす → 測り直す、をそろうまで繰り返す。
 // 大きさが取れるのは端末だけなので、端末でないペイン（アプリ内ブラウザなど）があるタブでは何もしない
 async function equalize() {
