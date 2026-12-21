@@ -15,7 +15,6 @@ brew "ripgrep"                # 高速 grep（Neovim Telescope でも使用）
 brew "tree"                   # ディレクトリ構造の表示
 brew "yazi"                   # ターミナルファイラー（3列表示・プレビュー・Enter で nvim。シェルからは y で起動）
 brew "trash"                  # rm の代わりに使用（復元可能）
-brew "chafa"                  # ターミナルで画像表示（kitty graphics。シェルからは icat で起動）
 
 # === 開発ツール ===
 brew "gh"                     # GitHub CLI
@@ -29,25 +28,20 @@ brew "hugo"                   # 静的サイトジェネレーター（notes.imu
 
 # === macOS ユーティリティ ===
 brew "laishulu/homebrew/macism"   # IME 切り替え（Neovim で Normal モード時に英数へ）
-brew "imagemagick"            # 画像変換・情報取得
 brew "ffmpeg"                 # 動画・音声の変換（GIF 生成などで使用）
 brew "yt-dlp"                 # Web動画の取得（bin/vid2text で使用）
 brew "poppler"                # PDF の変換・抽出（pdftoppm / pdftotext）
 
 # === GUI アプリ ===
 # RunCat は App Store から手動インストール: https://apps.apple.com/jp/app/runcat/id1429033973
-cask "alt-tab"
 cask "antigravity-cli"        # Google Antigravity CLI（agy -p で Claude Code から Gemini を呼ぶ）
 cask "arc"
 # cask "capsomnia"  # caskが存在しないため手動インストール: https://capsomnia.com/ja/ からpkgをDL
 cask "claude"                 # Claude デスクトップアプリ
-cask "cleanshot"
 cask "codex"                  # OpenAI Codex CLI（Claude CodeからMCPサーバーとして呼び出し）
 cask "discord"
 # cask "displaylink"  # sudoが必要なため手動インストール: brew install --cask displaylink
-cask "font-hackgen"
 cask "font-moralerspace"
-cask "ghostty"
 cask "google-chrome"
 cask "grok-bot"               # xAI の Grok Bot（既存の Grok Bot.app は .dmg 直入れ。brew 管理に移すなら brew install --cask --adopt grok-bot）
 cask "herdr-app"              # Herdr デスクトップアプリ（herdr-core の hc は公式 install.sh で ~/.local/bin に入れる。brew 無し）

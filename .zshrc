@@ -88,8 +88,6 @@ alias cm='claude --agent master'
 claude-events() {
   CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0 claude "$@"
 }
-# icat: ターミナルに画像を表示（herdr 越しだと自動判定を誤るので kitty protocol を明示）
-alias icat='chafa -f kitty'
 # codex-hud: Codex の隣ペインに Claude Code 風の複数行ステータス（ctx / 5h / 7d バー）を出す
 #   herdr で Codex のペインを prefix+minus で上下分割 → 下で codex-hud
 #   パスは ~/.zshrc のリンク先から求める（dotfiles を別の場所に置いても動く）
