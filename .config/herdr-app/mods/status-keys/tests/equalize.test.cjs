@@ -5,8 +5,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const source = fs.readFileSync(path.join(__dirname, "..", "equalize.js"), "utf8").replace(/^export /gm, "");
-const { parse, pick, plan } = new Function(source + "\nreturn { parse, pick, plan };")();
+// main.js を、Herdr の import を外して読み込む（計算の部分は Herdr を呼ばない）
+const source = fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8").replace(/^import .*$/gm, "").replace("export default class", "class");
+const { parse, pick, plan } = new Function("View", source + "\nreturn { parse, pick, plan };")(class {});
 
 const CELL = { w: 8, h: 17 };
 const leaf = (pane, w, h) => ({ pane, w, h });
