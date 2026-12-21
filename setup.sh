@@ -146,7 +146,7 @@ link "$DOTFILES_DIR/.config/herdr-app/settings.json" ~/.config/herdr-app/setting
 # chrome-clock は付属 workspace-chrome の複製（サイドバーのいちばん上の行。名前の横にいまの時刻を秒まで出す）。mine のサイドバーが参照する。
 # overview は全タブの要約をタブグループ別に一覧で出すポップアップ（Cmd+Shift+O）。全体の要約は同じフォルダの digest.sh が作る。
 # toast-quiet は付属 toast の複製（エージェントの完了・入力待ちの通知を Herdr の中に出さない）。mine の toast が参照する。
-# mod は main.js と mod.json だけをリンクする（同フォルダの *.d.ts・jsconfig.json はアプリが生成）
+# mod は main.js と mod.json をリンクし、ほかに要るファイルは下で 1 つずつ足す（同フォルダの *.d.ts・jsconfig.json はアプリが生成）
 mkdir -p ~/.config/herdr-app/layouts
 link "$DOTFILES_DIR/.config/herdr-app/layouts/mine.json" ~/.config/herdr-app/layouts/mine.json
 for mod in status-keys changes-gh files-img redpen tab-autoname tab-groups agents-groups pane-progress progress-panel overview usage-panel chrome-clock toast-quiet; do
@@ -157,6 +157,7 @@ done
 link "$DOTFILES_DIR/.config/herdr-app/mods/redpen/extract.py" ~/.config/herdr-app/mods/redpen/extract.py
 link "$DOTFILES_DIR/.config/herdr-app/mods/redpen/send.py" ~/.config/herdr-app/mods/redpen/send.py
 link "$DOTFILES_DIR/.config/herdr-app/mods/overview/digest.sh" ~/.config/herdr-app/mods/overview/digest.sh
+link "$DOTFILES_DIR/.config/herdr-app/mods/status-keys/equalize.js" ~/.config/herdr-app/mods/status-keys/equalize.js
 # issues（右パネルの Issues）は fork imutaroh/herdr-github-panels の mod。
 # 実体は fork の checkout なので、あるときだけ mod フォルダごとリンクする（ファイルが 4 本あり、1 本ずつは張らない）
 GITHUB_PANELS="$HOME/repos/imutaroh/herdr-github-panels"
