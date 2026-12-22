@@ -7,7 +7,7 @@
     "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1",
     "CLAUDE_CODE_ARTIFACT_AUTO_OPEN": "0",
     "BROWSER": "web",
-    "CLAUDE_CODE_WEB_SEARCH_MODEL": "claude-sonnet-5-5"
+    "CLAUDE_CODE_WEB_SEARCH_MODEL": "claude-sonnet-5-6"
   },
   "permissions": {
     "allow": [
@@ -123,8 +123,8 @@
     ]
   },
   "fallbackModel": [
-    "claude-opus-5-5",
-    "claude-sonnet-5-5"
+    "claude-sonnet-5-6",
+    "claude-opus-5-5"
   ],
   "deniedMcpServers": [
     {
@@ -258,6 +258,12 @@
       "effortLevel": "medium"
     },
     "claude-sonnet-5-5": {
+      "effortLevel": "low"
+    },
+    "claude-opus-5-6": {
+      "effortLevel": "medium"
+    },
+    "claude-sonnet-5-6": {
       "effortLevel": "low"
     },
     "claude-fable-5-2": {
