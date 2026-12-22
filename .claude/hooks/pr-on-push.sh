@@ -2,12 +2,14 @@
 # PostToolUse（Bash）。Claude が git push で GitHub に作業ブランチを上げたら、
 # pr-summary スキルで PR を作るか概要を更新するよう、Claude に伝える。
 # リポジトリとブランチは push の出力から読む（cd 先がフックの cwd と違っても取れる）。
-# 既定ブランチへの push と、fork への push では何もしない。
+# 既定ブランチへの push、fork への push、git config claude.autoPr false のリポジトリでは何もしない。
 
 input=$(cat)
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
-grep -Eq '(^|[^[:alnum:]_-])git( +-C +[^ ]+)? +push( |$)' <<<"$cmd" || exit 0
+grep -Eq '(^|[^[:alnum:]_-])git( +-C +[^ ]+)? +push([^[:alnum:]_-]|$)' <<<"$cmd" || exit 0
 grep -q -- '--dry-run' <<<"$cmd" && exit 0
+cwd=$(jq -r '.cwd // empty' <<<"$input")
+[ "$(git -C "${cwd:-.}" config --get claude.autoPr 2>/dev/null)" = "false" ] && exit 0
 
 out=$(jq -r '[.tool_response.stdout, .tool_response.stderr] | map(strings) | join("\n")' <<<"$input")
 repo=$(grep -Eo '^To (https://|ssh://)?(git@)?github\.com[:/][^ ]+' <<<"$out" \

@@ -57,7 +57,7 @@ Claude Code の動作設定。主な項目は `permissions`（自動許可と拒
 | `log-session-stop.sh` | `Stop` の観察ログ。`~/.claude/state/session-stops.jsonl` に 1 行足す。`async: true` で、会話は止めない。応答本文は残さない |
 | `session-summary.sh` | `Stop` で、会話の要約（依頼・いま・次の 3 行）を Haiku に作らせて `~/.claude/state/session-summary/<セッション ID>.json` に置く。Herdr の mod `progress-panel` がサイドバーに出す。`async: true`。1 回 8 秒ほど。自分が起動した `claude -p` ではフックを切ってあり、効果音も鳴らない |
 | `block-main-edit.sh` | `PreToolUse`（`Edit\|Write\|MultiEdit\|NotebookEdit`）。書き換える先が git リポジトリの main / master の作業ツリーなら、終了コード 2 で止める。シンボリックリンクは実体の場所で判定するので、`~/.claude/skills` の下も止まる。リポジトリの外、ほかのブランチ、gitignore されたパスは通す |
-| `pr-on-push.sh` | `PostToolUse`（`Bash`）。Claude の `git push` の出力からリポジトリとブランチを読み、PR が無ければ Draft PR を作る、あれば概要を更新する、と `pr-summary` スキルを使うよう Claude に伝える。既定ブランチと fork への push では何もしない。リポジトリで `git config claude.autoPr false` にすると、スキルが何もしない |
+| `pr-on-push.sh` | `PostToolUse`（`Bash`）。Claude の `git push` の出力からリポジトリとブランチを読み、PR が無ければ Draft PR を作る、あれば概要を更新する、と `pr-summary` スキルを使うよう Claude に伝える。既定ブランチと fork への push、`git config claude.autoPr false` のリポジトリ（Bash の作業フォルダで判定）では何もしない |
 
 `PreSkillShellCommand`（matcher は `Bash|PowerShell`）は、スキルやコマンドの読み込み時に走るシェルを `~/.claude/state/skill-shell-commands.jsonl` に 1 行足す。`exit 0` で、止めない。
 
