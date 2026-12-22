@@ -235,6 +235,7 @@ link "$DOTFILES_DIR/.claude/hooks/log-session-stop.sh" ~/.claude/hooks/log-sessi
 link "$DOTFILES_DIR/.claude/hooks/block-main-edit.sh" ~/.claude/hooks/block-main-edit.sh
 link "$DOTFILES_DIR/.claude/hooks/artifact-to-browser.sh" ~/.claude/hooks/artifact-to-browser.sh
 link "$DOTFILES_DIR/.claude/hooks/session-summary.sh" ~/.claude/hooks/session-summary.sh
+link "$DOTFILES_DIR/.claude/hooks/pr-on-push.sh" ~/.claude/hooks/pr-on-push.sh
 
 mkdir -p ~/.claude/output-styles
 link "$DOTFILES_DIR/.claude/output-styles/15sai.md" ~/.claude/output-styles/15sai.md
