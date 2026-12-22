@@ -73,7 +73,7 @@ PR の画面の Artifacts タブに、概要を図にした HTML を 1 本置く
    - 1 本 16 MiB 未満
 3. `gh pr-artifact publish <番号> --repo <owner/repo> --name pr-summary --body-file .claude/tmp/pr-summary.html`。同じ名前なら新しい版になり、本数は増えない。短い間に何度も書くと止められるので、1 回の push で 1 回だけ置く
 
-見る人は、GitHub の Feature preview で「Pull request artifacts」を On にしていないとタブが出ない。
+見る人は、GitHub の Feature preview で「Pull request artifacts」を On にしていないとタブが出ない。HTML は最初ソースで表示され、枠の左上のボタンでプレビューに切り替えると図が出る（2026-12-22 に確認）。
 
 ## 伝える
 
