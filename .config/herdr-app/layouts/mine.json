@@ -40,24 +40,6 @@
       "type": "column",
       "children": [
         {
-          "id": "tabs",
-          "type": "block",
-          "content": {
-            "mod": "tab-groups"
-          },
-          "size": {
-            "px": 42
-          },
-          "window_drag": true,
-          "background": "#15171d66",
-          "border": {
-            "width": 1,
-            "color": "#ffffff1f"
-          },
-          "radius": 16,
-          "shadow": "md"
-        },
-        {
           "id": "work-body",
           "type": "row",
           "children": [
@@ -163,6 +145,16 @@
           "type": "block",
           "content": {
             "mod": "tab-autoname"
+          },
+          "size": {
+            "px": 0
+          }
+        },
+        {
+          "id": "tabs",
+          "type": "block",
+          "content": {
+            "mod": "tab-groups"
           },
           "size": {
             "px": 0
