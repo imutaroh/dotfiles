@@ -31,6 +31,8 @@ function inOrder(tabs, s) {
   }
   return out;
 }
+// The sidebar's rule: a tab's name without the spinner or emoji in front of it.
+const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
 // Group headers can't be selected.
 const selectable = (rows) => rows.filter((r) => r.kind !== "group");
 
@@ -75,7 +77,7 @@ export default class Picker extends View {
         const g = groupOf(s, ctx.id);
         if (g && g !== last) out.push({ kind: "group", g });
         last = g;
-        out.push({ kind: "ctx", w, ctx, mine, team: teamOf(mine.map((a) => a.address)), g });
+        out.push({ kind: "ctx", w, ctx, mine, team: teamOf(mine.map((a) => a.address)), g, root: ctx === w.tabs[0] });
       }
     }
     out.push({ kind: "new" });
@@ -91,7 +93,8 @@ export default class Picker extends View {
 
   glyph(t, st) {
     if (st === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900);
-    return div().w(12).flex_none().text_color(t[st] ?? t.dim).child(st === "idle" ? "○" : st ? "●" : "·");
+    if (st === "blocked" || st === "done") return div().size(7).mx(2).flex_none().rounded(4).bg(t[st]);
+    return null;
   }
 
   render() {
@@ -105,12 +108,12 @@ export default class Picker extends View {
     // One continuous strip: each row (and the group title before it) at a fixed
     // y. Scrolling moves the strip only as far as it takes to keep the selected
     // row in view, so the arrows can't run the selection off the list.
-    const H = { group: 26, new: 36, ctx: 32 };
+    const H = { group: 34, new: 40, ctx: 32 };
     const tops = [];
     let y = 0;
     rows.forEach((r) => { tops.push(y); y += H[r.kind] ?? 32; });
     const total = y;
-    const height = Math.min(320, this.listHeight ?? 320);
+    const height = Math.min(520, this.listHeight ?? 520);
     const fixed = total > height;
     const maxScroll = Math.max(0, total - height);
     this.scroll = Math.max(0, Math.min(this.scroll, maxScroll));
@@ -127,18 +130,21 @@ export default class Picker extends View {
 
     const row = (r) => {
       if (r.kind === "group") {
+        const n = rows.filter((x) => x.kind === "ctx" && x.g === r.g).length;
         return h_flex()
           .h(H.group)
           .flex_none()
-          .pl(16)
+          .pt(8)
+          .pl(14)
           .pr(10)
           .gap(8)
           .items_center()
-          .text_size(11.5)
-          .font_medium()
-          .text_color(t.muted)
+          .text_size(12.5)
+          .font_semibold()
+          .text_color(t.foreground)
           .child(div().size(8).flex_none().rounded(4).bg(MARK[r.g.color] ?? t.accent))
-          .child(div().flex_1().truncate().child(r.g.name));
+          .child(div().truncate().child(r.g.name))
+          .child(div().text_size(11).font_normal().text_color(t.dim).child(String(n)));
       }
       const on = r === sel;
       if (r.kind === "new") {
@@ -156,11 +162,13 @@ export default class Picker extends View {
           .when(on, (el) => el.bg(t.hover))
           .hover((s) => s.bg(t.hover))
           .on_click(() => this.go(r))
-          .child(div().w(12).child("+"))
-          .child("new tab");
+          .child(div().w(14).flex_none().child("+"))
+          .child("New tab");
       }
-      const who = r.mine.map((a) => a.program?.name ?? "agent").join(" · ");
       const here = r.w.active && r.ctx.active;
+      const icon = r.root
+        ? div().size(16).flex_none().rounded(4).bg("#e8c46b").flex().items_center().justify_center().child(svg("mods/agents-groups/crown.svg").size(11).text_color("#3a2a00"))
+        : svg("mods/agents-groups/tab.svg").size(14).flex_none().text_color(here ? t.accent : t.dim);
       return h_flex()
         .id(`pk-${r.ctx.id}`)
         .mx(4)
@@ -175,11 +183,11 @@ export default class Picker extends View {
         .on_click(() => this.go(r))
         // The row's gap adds to this, so a group's tabs start 18px further in.
         .when(Boolean(r.g), (el) => el.child(div().w(8).flex_none()))
-        .child(this.glyph(t, r.ctx.status))
-        .child(div().flex_1().truncate().text_color(t.foreground).when(here, (d) => d.font_semibold()).child(r.ctx.name))
+        .child(icon)
+        .child(div().flex_1().truncate().text_color(here || on ? t.foreground : t.muted).when(here || r.root, (d) => d.font_semibold()).child(clean(r.ctx.name) || r.ctx.name))
         .when(r.ctx.status === "blocked", (el) => el.child(div().text_size(11).text_color(t.blocked).child("needs you")))
         .when(r.ctx.status === "done", (el) => el.child(div().text_size(11).text_color(t.done).child("finished")))
-        .child(div().text_size(11).text_color(t.dim).child(who + (r.team ? `  +${r.team}` : "")));
+        .child(this.glyph(t, r.ctx.status));
     };
 
     return v_flex()
@@ -187,8 +195,8 @@ export default class Picker extends View {
       .track_focus(this.handle)
       .w_full()
       .min_h(0)
-      .p(18)
-      .gap(10)
+      .p(12)
+      .gap(8)
       .bg(t.popover)
       .text_size(13)
       .on_key_down((e, cx) => {
@@ -205,11 +213,11 @@ export default class Picker extends View {
         cx.stop_propagation();
         cx.notify();
       })
-      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("Go to…")).child(div().id("picker-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
       .child(
-        h_flex().h(36).flex_none().px(10).gap(8).items_center().rounded(9).border_1().border_color(t.accent).bg(t.background)
+        h_flex().h(40).flex_none().px(12).gap(10).items_center().rounded(10).bg(t.background)
           .child(svg("mods/workspace-chrome/search.svg").size(15).text_color(t.dim))
-          .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground)),
+          .child(Input.new(this.input).flex_1().h_full().text_size(14).text_color(t.foreground))
+          .child(div().id("picker-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("esc")),
       )
       .child(
         v_flex()
@@ -218,7 +226,7 @@ export default class Picker extends View {
             this.listHeight = size.height / settings().zoom;
             cx.notify();
           })
-          .h(Math.min(320, total))
+          .h(Math.min(520, total))
           .min_h(0)
           .mb(6)
           .when(fixed, (el) =>
