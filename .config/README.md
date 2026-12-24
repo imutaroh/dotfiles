@@ -29,7 +29,7 @@
 | ファイル | 説明 |
 |----------|------|
 | `keys.json` / `settings.json` | キー割り当てと設定 |
-| `layouts/mine.json` | 付属レイアウト `main` の複製。自作 mod を組み込む。見た目はすりガラス風（背景のグラデーションの上に、半透明で角の丸いカードとしてサイドバー・タブバー・ペイン・パネルを置く。端末の背景は透明）。サイドバーは幅 216px で、Agents（`agents-groups`）だけを置く。スペースは 1 つだけ使う前提で、スペースを出す表示・作るボタン・キーは置かない（タブバーの + は `new-menu-tabs`。スペースが無いときは Cmd+T の新しいタブが作る）。Herdr 0.1.18 で確認 |
+| `layouts/mine.json` | 付属レイアウト `main` の複製。自作 mod を組み込む。見た目はすりガラス風（背景のグラデーションの上に、半透明で角の丸いカードとしてサイドバー・タブバー・ペイン・パネルを置く。端末の背景は透明）。サイドバーは幅 248px で、Agents（`agents-groups`）だけを置く。スペースは 1 つだけ使う前提で、スペースを出す表示・作るボタン・キーは置かない（タブバーの + は `new-menu-tabs`。スペースが無いときは Cmd+T の新しいタブが作る）。Herdr 0.1.18 で確認 |
 
 **`setup.sh` のあと、Cmd+Shift+L でレイアウトを `mine` に切り替える。** 既定の `main` のままだと、`status-keys`、`changes-gh`、`files-img`、`tab-groups`、`agents-groups`、`pane-progress`、`progress-panel`、`chrome-clock`、`toast-quiet` は動かない。
 

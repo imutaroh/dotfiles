@@ -427,6 +427,6 @@ export default class Agents extends View {
       .when(list.length === 0, (el) =>
         el.child(div().px(8).py(6).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).pl(12).pr(4).pt(6).pb(12).overflow_y_scrollbar().mode("always").children(rows));
+      .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().mode("always").children(rows));
   }
 }
