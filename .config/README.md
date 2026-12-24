@@ -103,7 +103,7 @@ GitHub の PR と Issue を一覧する TUI。`gh` の拡張機能で、Brewfile
 
 ## [Karabiner-Elements](https://karabiner-elements.pqrs.org/)
 
-キー入力のカスタマイズ。Bluetooth キーボードの接続中は内蔵キーボードを無効にする。`karabiner.json` には Cmd 単体で英数とかなを切り替えるルールも入れている。Claude デスクトップアプリのキーは、アプリのショートカット設定（Cmd+/）で変える。例外は次の 2 つで、どちらも Claude アプリの中だけで効く。1 つ目は Cmd+L / Cmd+H で、サイドバー・チャット・ターミナルの中・ブラウザを左右に移る。今の場所は、押した順番から変数 claude_area（0 チャット、1 ターミナル、2 ブラウザ、3 サイドバー）で推測するので、マウスで移るとずれることがある。右端のブラウザでは Cmd+L を止め、一周させない。ターミナルの中へ直接入るのは、Cmd+J か Cmd+T で開いたと覚えているとき（変数 claude_term が 1）だけで、それ以外は枠で止まるので Enter で入る。2 つ目は Herdr に寄せた置き換えで、Cmd+E をサイドバーの開閉（Cmd+B）、Cmd+P を検索（Cmd+K）、Cmd+Shift+Enter をペインの拡大（Cmd+Shift+\）にする。アプリ側では「次のページ領域にフォーカス」を Cmd+L、「前のページ領域にフォーカス」を Cmd+Shift+H、「新しいターミナル」を Cmd+T、「右側に新しいセッション」を Cmd+D にし、「ターミナルの切り替え」は標準の Cmd+J のままにしておく。
+キー入力のカスタマイズ。Bluetooth キーボードの接続中は内蔵キーボードを無効にする。`karabiner.json` には Cmd 単体で英数とかなを切り替えるルールも入れている。Claude デスクトップアプリのキーは、アプリのショートカット設定（Cmd+/）で変える。Karabiner で画面の場所を推測して移動させる方法は、ずれて誤動作したのでやめた。Cmd+H は macOS の「隠す」と重なり、アプリ側でも割り当てられない。
 
 ## [mise](https://mise.jdx.dev/)
 
