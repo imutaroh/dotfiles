@@ -225,6 +225,16 @@
             "async": true
           }
         ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/pr-on-push.sh",
+            "timeout": 20
+          }
+        ]
       }
     ]
   },
