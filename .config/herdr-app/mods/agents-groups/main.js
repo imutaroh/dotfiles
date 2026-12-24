@@ -56,7 +56,6 @@ const kidStatus = (k, listed) => {
 const SORTS = [
   { id: "tabgroups", label: "Grouped by tab group", icon: "folder" },
   { id: "priority", label: "Priority", icon: "clock" },
-  { id: "grouped", label: "Grouped by space", icon: "layers" },
 ];
 // The shipped agents mod reads a value it doesn't know as Priority, so this stays off its key.
 const SORT_KEY = "agents-groups.sort";
@@ -297,15 +296,15 @@ export default class Agents extends View {
         .when(!open, (el) => el.child(String(subs.length)));
     };
 
-    // A row reads "space \u00b7 detail": the detail is the agent's own session title,
-    // since a tab can hold several agents; before it has one, the tab's name. Never an
-    // automatic tab number unless two rows would otherwise read the same.
+    // A row reads the agent's own session title, since a tab can hold several agents;
+    // before it has one, the tab's name. Never an automatic tab number unless two rows
+    // would otherwise read the same.
     const label = (a) => sessionTitle(a) ?? a.tab_name ?? a.program?.name ?? "";
     const detail = new Map(list.map(a => [a.address, /^\d+$/.test(label(a)) ? null : label(a)]));
     const seen = {};
-    for (const a of list) { const k = `${a.space_name}\u0000${detail.get(a.address) ?? ""}`; seen[k] = (seen[k] ?? 0) + 1; }
+    for (const a of list) { const k = detail.get(a.address) ?? ""; seen[k] = (seen[k] ?? 0) + 1; }
     for (const a of list) {
-      if (detail.get(a.address) == null && seen[`${a.space_name}\u0000`] > 1) detail.set(a.address, label(a));
+      if (detail.get(a.address) == null && seen[""] > 1) detail.set(a.address, label(a));
     }
 
     const row = (a, i, subs = []) => {
@@ -346,10 +345,8 @@ export default class Agents extends View {
           cx.notify();
         })
         .child(svg(`mods/workspace-chrome/${isPinned ? "pin-off" : "pin"}.svg`).size(13));
-      // Under a space header the space goes without saying; an automatic tab number says nothing.
-      // Without a space header above (priority, pinned) the row names its space.
-      const full = byPriority || isPinned;
-      const name = full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
+      // An automatic tab number says nothing.
+      const name = more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
       return h_flex()
         .id(`ag-${a.address}`)
         .px(8)
@@ -378,8 +375,7 @@ export default class Agents extends View {
             cx.notify();
           })).child(pic)))
         .child(h_flex().flex_1().min_w(0).gap(5).items_center()
-          .child(div().min_w(0).max_w(full && more ? 120 : 200).truncate().text_color(idle ? t.muted : t.foreground).child(name))
-          .when(full && Boolean(more), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`\u00b7 ${more}`))))
+          .child(div().min_w(0).max_w(200).truncate().text_color(idle ? t.muted : t.foreground).child(name)))
         .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
         .when(this.hovered === a.address, el => el.child(pin))
@@ -387,16 +383,16 @@ export default class Agents extends View {
         .child(this.status(t, a, byPriority && !isPinned));
     };
 
-    // Groups in list order: spaces (grouped) or priority sections. Agents of a
-    // space are next to each other in agents(), so neighbours make a group.
+    // Groups in list order: tab groups or priority sections. The list is already
+    // sorted that way, so neighbours make a group.
     const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
     for (const a of rest) {
       const r = rankOf(a) || RANK.idle;
       const tabGroup = byGroup ? groupOf(tg, a.tab) : null;
-      const id = byGroup ? `tg-${tabGroup?.id ?? "none"}` : byPriority ? `sec-${r}` : `sp-${a.space}`;
+      const id = byGroup ? `tg-${tabGroup?.id ?? "none"}` : `sec-${r}`;
       if (groups.at(-1)?.id === id) groups.at(-1).members.push(a);
       else if (byGroup) groups.push({ id, label: tabGroup?.name ?? "No group", status: null, tabGroup, members: [a] });
-      else groups.push({ id, label: byPriority ? SECTION[r] : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : null, members: [a] });
+      else groups.push({ id, label: SECTION[r], status: SECTION_STATUS[r], members: [a] });
     }
 
     const isOpen = (g) => (g.tabGroup ? !g.tabGroup.folded : !this.folded.has(g.id));
@@ -428,7 +424,7 @@ export default class Agents extends View {
         })
         .when(Boolean(g.tabGroup), (el) => el.child(div().size(8).rounded(4).flex_none().bg(COLORS[g.tabGroup.color] ?? t.accent)))
         .child(div().truncate().text_color(t[g.status] ?? t.dim).child(g.label))
-        .when(byPriority || byGroup || !open, (el) => el.child(div().text_color(t.dim).child(String(g.members.length))))
+        .child(div().text_color(t.dim).child(String(g.members.length)))
         .child(div().flex_1())
         .when(!open, (el) => el
           .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)))
@@ -462,7 +458,7 @@ export default class Agents extends View {
                 .text_size(11)
                 .text_color(t.dim)
                 .hover((s) => s.text_color(t.foreground))
-                .on_click(() => openOverlay({ mod: "agents-groups", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))
+                .on_click(() => openOverlay({ mod: "agents-groups", kind: "popup", width: 200, height: 110, props: { sortMenu: true } }))
                 .tooltip(`Sort agents: ${sort.label}`)
                 .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
             ),

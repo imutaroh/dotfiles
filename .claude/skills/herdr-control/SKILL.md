@@ -36,7 +36,7 @@ herdr-app do tab.new '{"name":"fix login","folder":"/path/to/repo","argv":["clau
 | 引数 | 内容 |
 |---|---|
 | `name` | タブ名。省略すると番号で呼ばれるので必ず付ける |
-| `space` | 開くスペースの ID（`herdr-app ls`）。省略すると選択中のスペース |
+| `space` | 開くスペースの ID（`herdr-app ls`）。スペースは 1 つしか使わないので、ふだんは省略する（選択中のスペースに開く） |
 | `folder` | 端末の開始フォルダ |
 | `argv` | 起動するプログラム（JSON 配列）。Claude なら `["claude"]`。モデルや effort を決めるときは `["claude","--model","sonnet","--effort","low"]` のように起動オプションを足す |
 | `task` | `argv` のエージェントへの最初のメッセージ。実際には `argv` の最後に足されて起動する（2026-11-27 に `hc get` で確認） |

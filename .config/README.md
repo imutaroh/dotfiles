@@ -29,7 +29,7 @@
 | ファイル | 説明 |
 |----------|------|
 | `keys.json` / `settings.json` | キー割り当てと設定 |
-| `layouts/mine.json` | 付属レイアウト `main` の複製。自作 mod を組み込む。見た目はすりガラス風（背景のグラデーションの上に、半透明で角の丸いカードとしてサイドバー・タブバー・ペイン・パネルを置く。端末の背景は透明）。Herdr 0.1.18 で確認 |
+| `layouts/mine.json` | 付属レイアウト `main` の複製。自作 mod を組み込む。見た目はすりガラス風（背景のグラデーションの上に、半透明で角の丸いカードとしてサイドバー・タブバー・ペイン・パネルを置く。端末の背景は透明）。サイドバーは幅 216px で、上から時刻の行・Session（`progress-panel`）・Agents（`agents-groups`）・Claude usage（`usage-panel`）。スペースは 1 つだけ使う前提で、スペースを出す表示・作るボタン・キーは置かない（スペースが無いときは Cmd+T の新しいタブが作る）。Herdr 0.1.18 で確認 |
 
 **`setup.sh` のあと、Cmd+Shift+L でレイアウトを `mine` に切り替える。** 既定の `main` のままだと、`status-keys`、`changes-gh`、`files-img`、`tab-groups`、`agents-groups`、`pane-progress`、`progress-panel`、`chrome-clock`、`toast-quiet` は動かない。
 
@@ -46,12 +46,12 @@ herdr-app do mod.open '{"name":"tab-autoname"}'
 | `redpen` | Cmd+U で、Claude との会話をチャットアプリの形（Claude の返答は左、自分の発言とコメントは右の吹き出し）でポップアップに出し、返答のいくつもの段落にコメントを付けてまとめて送り返す。下の入力欄は、いつも選んでいる段落へのコメントを書く欄で、打った内容はその段落の下に吹き出しで残る。送る文は、段落ごとの引用の下にコメントを並べる。操作はキーボードだけでできる（`j` `k` で段落、Enter か `i` で書く、入力中の Cmd+Enter で書き終えて一覧に戻る、一覧での Cmd+Enter で送信、`q` か Esc で閉じる）。送っていないコメントは会話ごとの下書きとして残る |
 | `tab-autoname` | Claude Code が端末タイトルに書く要約をタブ名に写す。手で付けた名前は上書きせず、空にすると自動に戻る |
 | `tab-groups` | 付属 `tabs` の複製。Chrome のタブグループのようにタブをまとめて畳む。チップのクリックで畳み、右クリックで名前と色を変える。Cmd+O で表示中のタブを移す。畳むと `Cmd+数字` と `tab.next` から外れる。タブは固定幅で、名前の下の線がペインの数だけ区切られ、各ペインの状態の色になる |
-| `agents-groups` | 付属 `agents` の複製。サイドバーの Agents 一覧を `tab-groups` のグループで区切る。見出しのクリックはタブバーのチップと同じく畳む。行の右クリックで別のグループへ移す。並びは右上のボタンで付属の Priority などへ戻せる |
+| `agents-groups` | 付属 `agents` の複製。サイドバーの Agents 一覧を `tab-groups` のグループで区切る。見出しのクリックはタブバーのチップと同じく畳む。行の右クリックで別のグループへ移す。並びは右上のボタンで Priority（状態の順）に切り替えられる。付属の「Grouped by space」と、行の頭にスペース名を出す表示は外した（スペースは 1 つしか使わないため） |
 | `pane-progress` | 付属 `pane` の複製。ペインの見出しに、エージェントのセッションのタイトルと、Claude Code のタスクの流れ（完了数、今の作業、残りの作業）を 1 行で出す。タスクが無いときは今の動作を出す |
 | `progress-panel` | サイドバーに、フォーカス中のペインの Claude Code セッションの要約（依頼・いま・次の 3 行）と、最後に送った文を出す。要約は Stop フック（`.claude/hooks/session-summary.sh`）が返答の終わるたびに Haiku に作らせる（数秒遅れる）。タスクがあればその下に並べる |
 | `overview` | Cmd+Shift+O で、全タブの Claude Code セッションの要約をタブグループ別に見るポップアップ。左の列に全体の要約（何が進んでいるか）とグループの一覧（名前・件数・そのグループの要約 1 行）、右の列に左で選んでいるグループのセッションを出す。要約のあるセッションはカード（Next・Now・Ask）、まだ無いセッションは 1 行。Next が自分の番のセッションに印を付け、件数を見出しに出す。`h` `l` でグループを、`j` `k` でセッションを移り、Enter でそのタブへ行く。カードの要約は `progress-panel` と同じ Stop フックのもの。全体とグループの要約は、画面を開いたときにカードの要約が前回から変わっていれば `digest.sh` が Haiku に作らせる（10 秒ほど。`~/.claude/state/overview-digest.json` に置く）。`claude` と `jq` が要る |
 | `usage-panel` | サイドバーの下に、Claude の使用量を 5 時間の枠と週の枠で出す。使った割合の棒、リセットまでの残り時間、このペースでリセットを迎えたときの割合の見込み。リセット前に上限へ届くペースなら「あと何時間で上限」を赤で出す。値は `.claude/statusline.sh` が `~/.claude/state/usage.json` に書き出したもの |
-| `chrome-clock` | 付属 `workspace-chrome` の複製（いちばん上の行だけ。下の Settings の行は付属のまま）。サイドバーのロゴと名前の横に、いまの時刻を秒まで出す（24 時間表記）。秒の境目に合わせて 1 秒ごとに描き直す。幅が足りないときは時刻の右側が切れる |
+| `chrome-clock` | 付属 `workspace-chrome` の複製（いちばん上の行だけ。付属の下の行（Settings と Add machine）は `mine` では外した。Settings は Cmd+, で開く）。サイドバーのロゴと名前の横に、いまの時刻を秒まで出す（24 時間表記）。秒の境目に合わせて 1 秒ごとに描き直す。幅が足りないときは時刻の右側が切れる |
 | `status-keys` | 付属 `workspace-status` の複製。右パネルの Files / Changes / Issues を Cmd+Shift+E / G / I で開閉する。パネルはターミナルの右に並べて出す（幅は mine.json の weight で、main 3 対 panel 2） |
 | `changes-gh` | 付属 `changes` の複製。差分を GitHub の配色にして長い行を折り返す。2026-12-08 から `mine` は下の `better-changes` を使うので、今は読み込まれない |
 | `files-img` | 付属 `files` の複製。画像ファイルを画像として表示する |

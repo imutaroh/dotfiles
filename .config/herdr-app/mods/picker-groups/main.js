@@ -1,11 +1,10 @@
-// Go to a tab. Drops from the Terminals layout's space chip (popup, at: "top"). Spaces with
-// something that needs you come first, quiet spaces (no agent running)
-// fold into "earlier". Type to filter, ↑/↓ and Enter to go, ctrl+d to close
-// a tab, Esc to leave. Last rows: new work (a tab here, a space on this
-// computer or on each connected machine).
+// Go to a tab. Tabs are listed in the tab bar's order, split by tab group. Type to filter,
+// ↑/↓ and Enter to go, ctrl+d to close a tab, Esc to leave. The last row makes a new tab.
+// Spaces are not shown: this setup keeps one space and works in tabs.
 //
 // Changed from the `picker` mod shipped with Herdr (https://github.com/herdrdev/herdr-app, Apache-2.0):
-// a space's tabs are split by tab group, with a header for each group and its tabs under it.
+// tabs are split by tab group, with a header for each group and its tabs under it, and the
+// space headers, the "earlier" fold for quiet spaces and the new space rows are gone.
 //
 // The groups belong to the tab-groups mod and live in its shared state; this only reads them.
 //   Order        the tab bar's: a group sits where its first tab is, with its members together
@@ -15,28 +14,10 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, terminals, run, hc, theme, settings, props, closeOverlay, openOverlay, shared, setShared } from "herdr";
+import { agents, spaces, terminals, run, theme, settings, props, closeOverlay, shared } from "herdr";
 
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
-// Space colors, kept by space id in shared "space.colors": a theme
-// color name ("ansi6") or a picked #rrggbb. A space seen without one gets
-// the theme color fewest spaces use, once; every mod does the same in the
-// same order, so they agree, and adding or renaming spaces moves nothing.
-const PROJECT_COLORS = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
-function spaceColors() {
-  const ids = new Set(spaces().map((p) => p.id));
-  const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
-  let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
-  for (const p of spaces()) {
-    if (kept[p.id] || p.name === "~") continue;
-    const uses = (c) => Object.values(kept).filter((v) => v === c).length;
-    kept[p.id] = PROJECT_COLORS.reduce((best, c) => (uses(c) < uses(best) ? c : best));
-    changed = true;
-  }
-  if (changed) setShared("space.colors", kept);
-  return kept;
-}
 // The same rule as tab-groups' inOrder: members sit together, where the group's first tab is.
 const tabGroups = () => shared("tab-groups") ?? { groups: [], tabs: {} };
 const groupOf = (s, id) => s.groups.find((g) => g.id === s.tabs[id]);
@@ -50,19 +31,13 @@ function inOrder(tabs, s) {
   }
   return out;
 }
-// Space and group headers can't be selected.
-const selectable = (rows) => rows.filter((r) => r.kind !== "head" && r.kind !== "group");
-
-function spaceColor(t, p) {
-  if (p.name === "~") return t.dim;
-  const c = spaceColors()[p.id] ?? PROJECT_COLORS[0];
-  return c.startsWith("#") ? c : (MARK[c] ?? t[c]);
-}
+// Group headers can't be selected.
+const selectable = (rows) => rows.filter((r) => r.kind !== "group");
 
 export default class Picker extends View {
   init(_props, cx) {
     this.filter = "";
-    this.input = InputState.new({ placeholder: "Go to a tab, space or agent…" });
+    this.input = InputState.new({ placeholder: "Go to a tab or agent…" });
     this.input.on("change", (_e, cx) => {
       this.filter = this.input.value();
       this.at = this.filter ? Math.max(0, selectable(this.rows()).findIndex(r => r.kind === "ctx")) : 0;
@@ -73,16 +48,7 @@ export default class Picker extends View {
     cx.timer.after(600, () => this.input.focus());
     this.at = null;
     this.scroll = 0;
-    this.showEarlier = false;
-    this.machines = [];
     this.handle = cx.focus_handle();
-    cx.spawn(async (cx) => {
-      try {
-        const r = await hc(["machine", "ls", "--json"]);
-        if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => m.state === "connected" && !m.temporary).map((m) => m.name);
-      } catch {}
-      cx.notify();
-    });
   }
 
   close() {
@@ -100,53 +66,27 @@ export default class Picker extends View {
       return n;
     };
     const s = tabGroups();
-    const groups = spaces().map((w) => {
-      // Ordered before filtering, so a filter can't change where a group sits.
-      const ctxs = inOrder(w.tabs, s)
-        .map((ctx) => {
-          const mine = all.filter((a) => a.tab === ctx.id);
-          return { w, ctx, mine, team: teamOf(mine.map((a) => a.address)), g: groupOf(s, ctx.id) };
-        })
-        .filter((c) => !f || [w.name, c.ctx.name, ...c.mine.map((a) => a.program?.name ?? "")].join(" ").toLowerCase().includes(f));
-      return { w, ctxs };
-    });
-    const busy = groups.filter((p) => p.w.status && p.ctxs.length);
-    const quiet = groups.filter((p) => !p.w.status && p.ctxs.length);
-    busy.sort((a, b) => (b.w.status === "blocked") - (a.w.status === "blocked"));
     const out = [];
-    const add = (p) => {
-      out.push({ kind: "head", w: p.w });
+    for (const w of spaces()) {
       let last;
-      for (const c of p.ctxs) {
-        if (c.g && c.g !== last) out.push({ kind: "group", g: c.g });
-        last = c.g;
-        out.push({ kind: "ctx", ...c });
+      for (const ctx of inOrder(w.tabs, s)) {
+        const mine = all.filter((a) => a.tab === ctx.id);
+        if (f && ![ctx.name, ...mine.map((a) => a.program?.name ?? "")].join(" ").toLowerCase().includes(f)) continue;
+        const g = groupOf(s, ctx.id);
+        if (g && g !== last) out.push({ kind: "group", g });
+        last = g;
+        out.push({ kind: "ctx", w, ctx, mine, team: teamOf(mine.map((a) => a.address)), g });
       }
-    };
-    busy.forEach(add);
-    if (quiet.length) {
-      out.push({ kind: "earlier", count: quiet.length });
-      if (this.showEarlier || f) quiet.forEach(add);
     }
     out.push({ kind: "new" });
-    out.push({ kind: "space", machine: null });
-    for (const m of this.machines) out.push({ kind: "space", machine: m });
     return out;
   }
 
-  go(r, cx) {
+  go(r) {
     if (!r) return;
-    if (r.kind === "earlier") {
-      this.at = selectable(this.rows()).findIndex(r => r.kind === "earlier");
-      this.showEarlier = !this.showEarlier;
-      this.input.focus();
-      cx.notify();
-      return;
-    }
     this.close();
     if (r.kind === "ctx") run("tab.select", { id: r.ctx.id });
     else if (r.kind === "new") run("tab.new");
-    else if (r.kind === "space") run("space.new", { machine: r.machine ?? "" });
   }
 
   glyph(t, st) {
@@ -165,7 +105,7 @@ export default class Picker extends View {
     // One continuous strip: each row (and the group title before it) at a fixed
     // y. Scrolling moves the strip only as far as it takes to keep the selected
     // row in view, so the arrows can't run the selection off the list.
-    const H = { head: 29, group: 26, earlier: 35, new: 36, ctx: 32, space: 32 };
+    const H = { group: 26, new: 36, ctx: 32 };
     const tops = [];
     let y = 0;
     rows.forEach((r) => { tops.push(y); y += H[r.kind] ?? 32; });
@@ -186,19 +126,6 @@ export default class Picker extends View {
     const visible = (i) => !fixed || (tops[i] + (H[rows[i].kind] ?? 32) > this.scroll && tops[i] < this.scroll + height);
 
     const row = (r) => {
-      if (r.kind === "head") {
-        return h_flex()
-          .px(10)
-          .pt(10)
-          .pb(3)
-          .gap(8)
-          .items_center()
-          .text_size(11)
-          .font_semibold()
-          .text_color(t.dim)
-          .child(h_flex().size(18).rounded(5).bg(spaceColor(t, r.w)).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...r.w.name][0]?.toUpperCase() ?? "?"))
-          .child(r.w.name);
-      }
       if (r.kind === "group") {
         return h_flex()
           .h(H.group)
@@ -213,29 +140,12 @@ export default class Picker extends View {
           .child(div().size(8).flex_none().rounded(4).bg(MARK[r.g.color] ?? t.accent))
           .child(div().flex_1().truncate().child(r.g.name));
       }
-      if (r.kind === "earlier") {
-        return h_flex()
-          .id("pk-earlier")
-          .mt(6)
-          .px(10)
-          .py(6)
-          .border_t(1)
-          .border_color(t.border)
-          .text_size(12)
-          .text_color(t.dim)
-          .cursor_pointer()
-          .when(r === sel, (el) => el.bg(t.hover).text_color(t.foreground))
-          .hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .on_click((_e, cx) => this.go(r, cx))
-          .child(`earlier: ${r.count} quiet space${r.count > 1 ? "s" : ""} ${this.showEarlier ? "▴" : "▾"}`);
-      }
       const on = r === sel;
-      if (r.kind === "new" || r.kind === "space") {
-        const label = r.kind === "new" ? "new tab" : r.machine ? `new space on ${r.machine}` : "new space";
+      if (r.kind === "new") {
         return h_flex()
-          .id(r.kind === "new" ? "pk-new" : `pk-space-${r.machine ?? "here"}`)
+          .id("pk-new")
           .mx(4)
-          .when(r.kind === "new", (el) => el.mt(4))
+          .mt(4)
           .px(10)
           .h(32)
           .items_center()
@@ -247,7 +157,7 @@ export default class Picker extends View {
           .hover((s) => s.bg(t.hover))
           .on_click(() => this.go(r))
           .child(div().w(12).child("+"))
-          .child(label);
+          .child("new tab");
       }
       const who = r.mine.map((a) => a.program?.name ?? "agent").join(" · ");
       const here = r.w.active && r.ctx.active;
