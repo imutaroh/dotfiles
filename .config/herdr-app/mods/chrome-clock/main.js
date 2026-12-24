@@ -83,7 +83,7 @@ export default class ChromeClock extends View {
         .child(image("frame/welcome/herdr.png").size(20).rounded(5))
         .child(div().flex_none().font_semibold().text_color(t.foreground).child("Herdr"))
         .child(this.time(t))))
-      .when(!collapsed, el => el.child(this.button("search", svg("mods/workspace-chrome/search.svg").size(15), () => run("mod.open", { name: "picker" }))))
+      .when(!collapsed, el => el.child(this.button("search", svg("mods/workspace-chrome/search.svg").size(15), () => run("mod.open", { name: "picker-groups" }))))
       // On the macOS rail the traffic lights fill the row; the agents list's » unfolds it.
       .when(!(collapsed && window()?.platform === "macos"), el => el.child(this.button("sidebar-toggle", svg("mods/workspace-chrome/sidebar.svg").size(15), toggleSidebar)));
   }
