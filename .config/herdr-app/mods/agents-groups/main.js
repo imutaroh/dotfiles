@@ -1,10 +1,11 @@
-// The sidebar's agents as a tree: the first tab in the bar (the orchestrator, master) at the
-// root with a crown, the tab groups under it, each group's agents under the group, and
-// their sub-agents under them. No title row and no padding.
+// The sidebar as a tree: the first tab in the bar (the orchestrator, master) at the root with
+// a crown and its panes under it, then the tab groups, each group's tabs, each tab's panes
+// (an agent's session, or the program in it: Neovim, zsh · folder), and sub-agents under agents.
 //
 // Changed from the `agents` mod shipped with Herdr (https://github.com/herdrdev/herdr-app, Apache-2.0):
-// the list is a tree split by tab group (the sort menu and the Priority view are gone),
-// a right-click menu on the rows, and rows named after each agent's session instead of its tab.
+// the list is a tree of tab groups, tabs and panes (the sort menu, the Priority view and pins are
+// gone), a right-click menu on the rows, and agent rows named after the agent's session.
+// keys.json "agents-groups.next" / ".prev" move to the next or previous pane in the tree's order.
 //
 // The groups belong to the tab-groups mod and live in its shared state; nothing is stored here.
 //   Header click      folds the group, the same as its chip in the tab bar; tab-groups' sync does the settling
@@ -13,7 +14,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, window, layout } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, window, layout, nextCommand, checking } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -100,8 +101,16 @@ export default class Agents extends View {
     this.folded = new Set();
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
-    this.pins = JSON.parse(localStorage.getItem("pins") ?? "[]");
     cx.timer.every(30000, (cx) => cx.notify());
+    if (checking()) return;
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const c = await nextCommand();
+        if (c === "next") this.step(1);
+        else if (c === "prev") this.step(-1);
+        cx.notify();
+      }
+    });
   }
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
@@ -119,21 +128,6 @@ export default class Agents extends View {
     const listed = new Set(list.map((a) => a.address));
     for (const [k, c] of Object.entries(this.changed)) if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
     localStorage.setItem("changed", JSON.stringify(this.changed));
-  }
-
-  setPins(pins) {
-    this.pins = pins;
-    localStorage.setItem("pins", JSON.stringify(pins));
-  }
-
-  // Drops pins of agents that ended. Only for machines the list has heard from:
-  // right after a start, or while a machine connects, its agents aren't listed yet.
-  prunePins(all) {
-    const machine = (addr) => (addr.includes("/") ? addr.split("/")[0] : "");
-    const heard = new Set(all.map((k) => machine(k.address)));
-    const live = new Set(all.filter((k) => k.state === "live").map((k) => k.address));
-    const kept = this.pins.filter((p) => !heard.has(machine(p)) || live.has(p));
-    if (kept.length !== this.pins.length) this.setPins(kept);
   }
 
   since(a) {
@@ -196,6 +190,16 @@ export default class Agents extends View {
       .when(l === "├" || l === "└", (el) => el.child(div().absolute().left(6).top(h / 2).w(STEP - 8).h(1).bg(t.border))));
   }
 
+  // Cmd+Shift+] / [ (keys.json "agents-groups.next" / ".prev"): the next or previous pane
+  // in the tree's order, across tabs.
+  step(by) {
+    const order = this.navPanes ?? [];
+    if (!order.length) return;
+    const at = order.indexOf(focused()?.pane);
+    const to = order[(at + by + order.length) % order.length];
+    run("pane.focus", { pane: to });
+  }
+
   render(cx) {
     const t = theme();
     const collapsed = narrow();
@@ -203,19 +207,14 @@ export default class Agents extends View {
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
     const shown = focused()?.agent;
+    const focusedPane = focused()?.pane;
     const now = Date.now();
     this.track(list, now);
     const tg = shared(GROUPS_KEY) ?? { groups: [], tabs: {} };
     const tabs = spaces().flatMap(s => s.tabs);
-    list = byTabGroup(list, tg, tabs);
-    this.prunePins(all);
-    // The first tab in the bar is the orchestrator (master): the root of the tree.
-    const rootTab = tabs[0];
-    const rootAgents = list.filter((a) => a.tab === rootTab?.id);
-    const pinned = this.pins.map((p) => list.find((a) => a.address === p)).filter((a) => a && a.tab !== rootTab?.id);
-    const rest = list.filter((a) => !this.pins.includes(a.address) && a.tab !== rootTab?.id);
-    list = [...rootAgents, ...pinned, ...rest];
-    setAgentOrder(list.map((a) => a.address));
+    const allPanes = panes();
+    const panesOf = (tabId) => allPanes.filter((p) => p.tab === tabId);
+    const agentOf = new Map(list.map((a) => [a.pane, a]));
 
     // A row reads the agent's own session title, since a tab can hold several agents;
     // before it has one, the tab's name. Never an automatic tab number unless two rows
@@ -226,6 +225,25 @@ export default class Agents extends View {
     for (const a of list) { const k = detail.get(a.address) ?? ""; seen[k] = (seen[k] ?? 0) + 1; }
     for (const a of list) {
       if (detail.get(a.address) == null && seen[""] > 1) detail.set(a.address, label(a));
+    }
+
+    if (collapsed) {
+      setAgentOrder(list.map((a) => a.address));
+      const rows = list.map((a, i) => h_flex()
+        .id(`ag-${a.address}`)
+        .h(26)
+        .px(8)
+        .flex_none()
+        .items_center()
+        .gap(4)
+        .hover((s) => s.bg(t.hover))
+        .on_click(() => run("pane.focus", { pane: a.pane }))
+        .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(t.muted).child(String(i + 1)))
+        .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a))));
+      return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
+        .child(v_flex().id("ag-list").flex_1().min_h(0).overflow_y_scrollbar().mode("always").children(rows))
+        .child(h_flex().h(28).items_center().justify_center()
+          .child(div().id("collapse").text_size(13).text_color(t.dim).hover((s) => s.text_color(t.foreground)).on_click(toggleSidebar).child("»")));
     }
 
     // The fold chevron of an agent's sub-agents; folded, the count too, colored by the most urgent one.
@@ -254,113 +272,105 @@ export default class Agents extends View {
         .when(!open, (el) => el.child(String(subs.length)));
     };
 
-    if (collapsed) {
-      const rows = list.map((a, i) => h_flex()
-        .id(`ag-${a.address}`)
-        .h(26)
-        .px(8)
-        .flex_none()
-        .items_center()
-        .gap(4)
-        .hover((s) => s.bg(t.hover))
-        .on_click(() => run("pane.focus", { pane: a.pane }))
-        .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(t.muted).child(String(i + 1)))
-        .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a))));
-      return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
-        .child(v_flex().id("ag-list").flex_1().min_h(0).overflow_y_scrollbar().mode("always").children(rows))
-        .child(h_flex().h(28).items_center().justify_center()
-          .child(div().id("collapse").text_size(13).text_color(t.dim).hover((s) => s.text_color(t.foreground)).on_click(toggleSidebar).child("»")));
-    }
+    const order = []; // panes, in the tree's order, for Cmd+Shift+] / [ and agent.next
+    const lines = (h_lead) => h_flex().gap(0).flex_none().children(this.rail(t, h_lead));
+    const base = (path) => (path ?? "").split("/").filter(Boolean).pop() ?? "";
 
-    // An agent's row, after the tree lines `lead`, then its live sub-agents under it.
-    const agentRows = (a, lead) => {
-      const subs = this.tree(all, a.address);
-      const pic = icon(a.program, 16, t.foreground);
-      const more = detail.get(a.address);
+    // A pane's row: an agent's session, or the program in it (Neovim, zsh · folder), or a mod's name.
+    const paneRows = (p, lead) => {
+      order.push(p.pane);
+      const a = agentOf.get(p.pane);
+      const subs = a ? this.tree(all, a.address) : [];
+      const pic = icon(p.program, 16, t.foreground);
+      const on = p.pane === focusedPane;
+      const name = a
+        ? detail.get(a.address) ?? a.program?.name ?? label(a)
+        : p.name || (!p.terminal ? p.title : p.program?.shell ? `${p.program.name} · ${base(p.cwd)}` : p.program?.name || p.title);
       // An agent on another machine (`vps/t7`) says which.
-      const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
-      const when = this.since(a);
-      const idle = a.status === "idle" && !a.focused;
-      const isPinned = this.pins.includes(a.address);
-      const pin = div()
-        .id(`pin-${a.address}`)
-        .flex_none()
-        .p(2)
-        .rounded(4)
-        .text_color(t.dim)
-        .cursor_pointer()
-        .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .tooltip(isPinned ? "Unpin" : "Pin to the top")
-        .on_click((_e, cx) => {
-          cx.stop_propagation();
-          this.setPins(isPinned ? this.pins.filter((p) => p !== a.address) : [...this.pins, a.address]);
-          // The row moves away from under the pointer, and no hover-out comes.
-          this.hovered = null;
-          cx.notify();
-        })
-        .child(svg(`mods/workspace-chrome/${isPinned ? "pin-off" : "pin"}.svg`).size(13));
-      // An automatic tab number says nothing.
-      const name = more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
+      const machine = a?.address.includes("/") ? a.address.split("/")[0] : null;
+      const when = a ? this.since(a) : 0;
       const row = h_flex()
-        .id(`ag-${a.address}`)
+        .id(`pn-${p.pane}`)
         .pr(8)
         .h(ROW)
         .flex_none()
         .items_center()
         .gap(8)
         .rounded(8)
-        .when(a.focused, el => el.bg(t.selected))
+        .when(on, (el) => el.bg(t.selected))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
-        .on_hover((on, cx) => {
-          if (on) this.hovered = a.address;
-          else if (this.hovered === a.address) this.hovered = null;
-          cx.notify();
-        })
-        .on_click(() => run("pane.focus", { pane: a.pane }))
+        .on_click(() => run("pane.focus", { pane: p.pane }))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
-          openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: a.tab, space: a.space } } });
+          openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: p.tab, space: a?.space } } });
         })
-        .child(h_flex().gap(0).flex_none().children(this.rail(t, lead)))
-        .when(Boolean(pic), el => el.child(div().id(`agent-fold-${a.address}`)
-          .when(subs.length > 0, el => el.on_click((_e, cx) => {
+        .child(lines(lead))
+        .child(div().id(`pic-${p.pane}`).w(16).flex_none()
+          .when(subs.length > 0, (el) => el.on_click((_e, cx) => {
             cx.stop_propagation();
             this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
             cx.notify();
-          })).child(pic)))
-        .child(div().flex_1().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(name))
-        .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
-        .when(subs.length > 0, el => el.child(fold(a, subs)))
-        .when(this.hovered === a.address, el => el.child(pin))
-        .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
-        .child(this.status(t, a));
-      if (this.folded.has(a.address)) return [row];
+          }))
+          .when(Boolean(pic), (el) => el.child(pic)))
+        .child(div().flex_1().min_w(0).truncate().text_color(a && (a.status !== "idle" || on) ? t.foreground : t.muted).child(name))
+        .when(Boolean(machine), (el) => el.child(div().text_size(10).text_color(t.dim).child(machine)))
+        .when(subs.length > 0, (el) => el.child(fold(a, subs)))
+        .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
+        .when(Boolean(a), (el) => el.child(this.status(t, a)));
+      if (!a || this.folded.has(a.address)) return [row];
       const under = lead.map((l) => (l === "├" || l === "│" ? "│" : ""));
       return [row, ...subs.map((s) => this.subRow(t, s, shown, under))];
     };
 
-    // Groups in the tab bar's order: pinned first, then each tab group, then the agents in no group.
-    const groups = pinned.length ? [{ id: "pinned", label: "Pinned", members: pinned }] : [];
-    for (const a of rest) {
-      const tabGroup = groupOf(tg, a.tab);
-      const id = `tg-${tabGroup?.id ?? "none"}`;
-      if (groups.at(-1)?.id === id) groups.at(-1).members.push(a);
-      else groups.push({ id, label: tabGroup?.name ?? "No group", tabGroup, members: [a] });
-    }
-    const isOpen = (g) => (g.tabGroup ? !g.tabGroup.folded : !this.folded.has(g.id));
-    const shownOf = (g) => {
-      if (isOpen(g)) return g.members;
-      return g.tabGroup ? g.members.filter((a) => !tucked(tabs.find((x) => x.id === a.tab), g.tabGroup)) : [];
+    // The most urgent state among a tab's agents.
+    const topOf = (tabIds) => list.filter((a) => tabIds.includes(a.tab)).reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
+
+    // A tab's row; its panes hang under it.
+    const tabRow = (tab, lead) => {
+      const top = topOf([tab.id]);
+      return h_flex()
+        .id(`tb-${tab.id}`)
+        .pr(8)
+        .h(ROW)
+        .flex_none()
+        .items_center()
+        .gap(8)
+        .rounded(8)
+        .cursor_pointer()
+        .hover((s) => s.bg(t.hover))
+        .on_click(() => run("tab.select", { id: tab.id }))
+        .on_mouse_down("right", (_e, cx) => {
+          cx.stop_propagation();
+          openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: tab.id } } });
+        })
+        .child(lines(lead))
+        .child(div().flex_1().min_w(0).truncate().font_medium().text_color(tab.active ? t.foreground : t.muted).child(clean(tab.name) || `Tab ${tabs.indexOf(tab) + 1}`))
+        .when(Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })));
     };
+
+    // The first tab in the bar is the orchestrator (master): the root of the tree.
+    const rootTab = tabs[0];
+    // The other tabs by tab group, in the bar's order; tabs in no group last.
+    const groups = [];
+    for (const tab of tabs.slice(1)) {
+      const tabGroup = groupOf(tg, tab.id);
+      const id = `tg-${tabGroup?.id ?? "none"}`;
+      const g = groups.find((x) => x.id === id);
+      if (g) g.tabs.push(tab);
+      else groups.push({ id, label: tabGroup?.name ?? "No group", tabGroup, tabs: [tab] });
+    }
+    groups.sort((x, y) => (x.tabGroup ? 0 : 1) - (y.tabGroup ? 0 : 1));
+    const isOpen = (g) => (g.tabGroup ? !g.tabGroup.folded : !this.folded.has(g.id));
+    const shownOf = (g) => (isOpen(g) ? g.tabs : g.tabGroup ? g.tabs.filter((x) => !tucked(x, g.tabGroup)) : []);
 
     // A group's row; it folds the group. Folded, it says the most urgent state.
     const header = (g, lead) => {
       const open = isOpen(g);
-      const top = g.members.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
+      const top = topOf(g.tabs.map((x) => x.id));
       return h_flex()
         .id(g.id)
-        .pr(6)
+        .pr(8)
         .h(ROW)
         .flex_none()
         .gap(6)
@@ -374,19 +384,17 @@ export default class Agents extends View {
           else open ? this.folded.add(g.id) : this.folded.delete(g.id);
           cx.notify();
         })
-        .child(h_flex().gap(0).flex_none().children(this.rail(t, lead)))
+        .child(lines(lead))
         .child(div().size(8).rounded(4).flex_none().bg(g.tabGroup ? (COLORS[g.tabGroup.color] ?? t.accent) : t.dim))
         .child(div().truncate().text_color(t.muted).child(g.label))
-        .child(div().text_color(t.dim).child(String(g.members.length)))
+        .child(div().text_color(t.dim).child(String(g.tabs.length)))
         .child(div().flex_1())
         .when(!open, (el) => el
           .when(Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })))
           .child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim)));
     };
 
-    // The root: the master tab. One agent there is the root row itself; several hang under it.
-    const rootTop = rootAgents.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m?.status] ?? 0) ? a : m), rootAgents[0]);
-    const lone = rootAgents.length === 1 ? rootAgents[0] : null;
+    const rootTop = rootTab ? topOf([rootTab.id]) : null;
     const root = rootTab && h_flex()
       .id("ag-root")
       .h(48)
@@ -397,26 +405,33 @@ export default class Agents extends View {
       .items_center()
       .border_b(1)
       .border_color(t.border)
-      .when(Boolean(lone?.focused) || (!lone && rootTab.active), (el) => el.bg(t.selected))
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
-      .on_click(() => (lone ? run("pane.focus", { pane: lone.pane }) : run("tab.select", { id: rootTab.id })))
+      .on_click(() => run("tab.select", { id: rootTab.id }))
       .child(div().size(24).flex_none().rounded(7).bg(ROOT_COLOR).flex().items_center().justify_center()
         .child(svg("mods/agents-groups/crown.svg").size(16).text_color("#1d2026")))
       .child(div().flex_1().min_w(0).truncate().text_size(14).font_semibold().text_color(t.foreground).child(clean(rootTab.name) || "master"))
-      .when(Boolean(rootTop), (el) => el.child(this.status(t, rootTop)));
+      .when(Boolean(rootTop) && rootTop !== "idle", (el) => el.child(this.status(t, { status: rootTop })));
 
     const kids = [
-      ...(lone ? [] : rootAgents.map((a) => ({ agent: a }))),
+      ...(rootTab ? panesOf(rootTab.id) : []).map((p) => ({ pane: p })),
       ...groups.map((g) => ({ group: g })),
     ];
     const rows = kids.flatMap((k, i) => {
       const last = i === kids.length - 1;
       const branch = last ? "└" : "├", pass = last ? "" : "│";
-      if (k.agent) return agentRows(k.agent, [branch]);
-      const members = shownOf(k.group);
-      return [header(k.group, [branch]), ...members.flatMap((a, j) => agentRows(a, [pass, j === members.length - 1 ? "└" : "├"]))];
+      if (k.pane) return paneRows(k.pane, [branch]);
+      const shownTabs = shownOf(k.group);
+      return [header(k.group, [branch]), ...shownTabs.flatMap((tab, j) => {
+        const tl = j === shownTabs.length - 1;
+        const ps = panesOf(tab.id);
+        return [tabRow(tab, [pass, tl ? "└" : "├"]), ...ps.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === ps.length - 1 ? "└" : "├"]))];
+      })];
     });
+    this.navPanes = order;
+    const byPane = new Map(list.map((a) => [a.pane, a.address]));
+    const agentOrder = order.map((p) => byPane.get(p)).filter(Boolean);
+    setAgentOrder([...agentOrder, ...list.map((a) => a.address).filter((x) => !agentOrder.includes(x))]);
 
     return v_flex()
       .size_full()
@@ -424,9 +439,6 @@ export default class Agents extends View {
       .bg(t.chrome)
       .text_size(13.5)
       .when(Boolean(root), (el) => el.child(root))
-      .when(list.length === 0, (el) =>
-        el.child(div().px(8).py(6).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
-      )
       .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().mode("always").children(rows));
   }
 }
