@@ -782,15 +782,9 @@
                                 },
                                 "to": [
                                     {
-                                        "key_code": "l",
-                                        "modifiers": [
-                                            "left_command"
-                                        ]
-                                    },
-                                    {
                                         "set_variable": {
                                             "name": "claude_area",
-                                            "value": 0
+                                            "value": 2
                                         }
                                     }
                                 ],
