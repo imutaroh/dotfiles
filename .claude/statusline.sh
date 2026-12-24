@@ -86,7 +86,7 @@ STYLE_SEG=""
 [ -n "$OUTPUT_STYLE" ] && STYLE_SEG=" ${ICE}|${RESET} ${ICE}${OUTPUT_STYLE}${RESET}"
 LINE1="${CYAN}[${MODEL_LABEL}]${RESET} ${BLUE}${DISPLAY_DIR}${RESET}${GIT_SEG}${STYLE_SEG}"
 
-# ── 2行目: ctx バー + コスト + セッション経過時間 ──────────
+# ── 2行目: ctx バー（auto-compact の枠に対する %）+ 窓全体に対する % + コスト + セッション経過時間 ──
 PCT=$(echo "$input" | jq -r '.context_window.used_percentage // empty')
 if [ -z "$PCT" ]; then
     # used_percentage が無い時は current_usage から算出
@@ -104,6 +104,9 @@ PCT=${PCT%.*}   # 小数切り捨て
 CTX_COLOR=$(usage_color "$PCT" "$TEAL")
 CTX_BAR=$(make_bar "$PCT" 10)
 LINE2="${ICE}ctx ${CTX_COLOR}${CTX_BAR} ${PCT}%${RESET}"
+# 2.1.336 から used_percentage は auto-compact の枠に対する割合。モデルの窓全体に対する割合も並べる
+FULL_PCT=$(echo "$input" | jq -r '.context_window | if (.context_window_size // 0) > 0 and .total_input_tokens != null then (.total_input_tokens * 100 / .context_window_size | floor) else empty end')
+[ -n "$FULL_PCT" ] && LINE2="${LINE2} ${ICE}(全体 ${FULL_PCT}%)${RESET}"
 
 COST=$(echo "$input" | jq -r '.cost.total_cost_usd // empty')
 [ -n "$COST" ] && LINE2="${LINE2} ${ICE}| $(printf '$%.2f' "$COST")${RESET}"
@@ -138,7 +141,7 @@ fi
 # ── 出力: 縦に並べる (空の行はスキップ) ───────────────────
 #   0b行目: セッション ID（全桁。入力に無ければ行ごと省略）
 #   1行目: モデル·effort + ディレクトリ + git ブランチ + output style（非default時のみ）
-#   2行目: ctx バー + コスト + セッション経過時間
+#   2行目: ctx バー + 窓全体に対する %（入力にあるときだけ）+ コスト + セッション経過時間
 [ -n "$LINE0B" ] && echo -e "$LINE0B"
 echo -e "$LINE1"
 echo -e "$LINE2"
