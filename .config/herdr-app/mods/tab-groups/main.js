@@ -479,13 +479,14 @@ class TabMenu {
   items() {
     const { id, space } = this.p.target;
     const s = state();
+    // Moving between groups comes first: it's what this menu is mostly opened for, now that the sidebar is the tab list.
     return [
-      { label: "Rename", icon: "square-pen", hint: shortcut("tab.rename"), act: () => run("tab.rename", { id }) },
+      ...s.groups.map((g, i) => ({ label: g.name, color: g.color, current: s.tabs[id] === g.id, hint: i < 9 ? String(i + 1) : "", act: () => join(id, g.id) })),
+      { label: "New group…", icon: "plus", hint: "n", line: s.groups.length > 0, act: () => openOverlay({ mod: KEY, ...PICKER, props: { tab: id, create: true } }) },
+      ...(groupOf(s, id) ? [{ label: "Remove from group", icon: "x", hint: "x", act: () => join(id, null) }] : []),
+      { label: "Rename", icon: "square-pen", hint: shortcut("tab.rename"), line: true, act: () => run("tab.rename", { id }) },
       { label: "New tab", icon: "plus", hint: shortcut("tab.new"), act: () => run("tab.new", { space }) },
-      ...s.groups.map((g, i) => ({ label: g.name, color: g.color, current: s.tabs[id] === g.id, line: i === 0, act: () => join(id, g.id) })),
-      { label: "New group…", icon: "plus", line: s.groups.length === 0, act: () => openOverlay({ mod: KEY, ...PICKER, props: { tab: id, create: true } }) },
-      ...(groupOf(s, id) ? [{ label: "Remove from group", icon: "x", act: () => join(id, null) }] : []),
-      { label: "Close", icon: "x", hint: shortcut("tab.close"), line: true, act: () => run("tab.close", { id }) },
+      { label: "Close", icon: "x", hint: shortcut("tab.close"), act: () => run("tab.close", { id }) },
     ];
   }
 
@@ -503,6 +504,8 @@ class TabMenu {
         else if (e.key === "up") this.at = (this.at + list.length - 1) % list.length;
         else if (e.key === "enter") this.choose(list[this.at]);
         else if (e.key === "escape") closeOverlay(this.p.overlay);
+        else if (/^[1-9]$/.test(e.key) && state().groups[Number(e.key) - 1]) this.choose(list[Number(e.key) - 1]);
+        else if (e.key === "n" || e.key === "x") this.choose(list.find((it) => it.hint === e.key));
         else return;
         cx.notify();
       })
@@ -616,7 +619,7 @@ class Picker {
     const count = (g) => tabs.filter((x) => s.tabs[x.id] === g.id).length;
     return v_flex().id("tg-picker").track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
       .w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
-      .child(div().px(8).pt(5).pb(6).text_size(11.5).text_color(t.dim).truncate().child(tab ? `Move “${tab.name}” to` : "Groups"))
+      .child(div().px(8).pt(5).pb(6).text_size(11.5).text_color(t.dim).truncate().child(tab ? `Move “${tab.name.replace(/^[^\p{L}\p{N}]+/u, "").trim()}” to` : "Groups"))
       .children(s.groups.map((g, i) => row(`pick-${g.id}`, !this.creating && i === this.at, () => this.pick(g))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.editor(g); })
         .child(div().w(10).flex_none().text_size(11).text_color(t.dim).child(i < 9 ? String(i + 1) : ""))

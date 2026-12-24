@@ -14,7 +14,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, terminals, run, theme, settings, props, closeOverlay, shared } from "herdr";
+import { agents, spaces, terminals, run, theme, settings, props, closeOverlay, openOverlay, shared } from "herdr";
 
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
@@ -202,6 +202,13 @@ export default class Picker extends View {
       .on_key_down((e, cx) => {
         const k = e.key;
         if (k === "escape") return this.close();
+        // Tab: move the selected tab to another group, in tab-groups' own picker (1-9, n new, x out).
+        if (k === "tab" && sel?.kind === "ctx") {
+          this.close();
+          openOverlay({ mod: "tab-groups", kind: "popup", at: "top", offset: 40, width: 340, props: { tab: sel.ctx.id } });
+          cx.stop_propagation();
+          return;
+        }
         if (k === "down") this.at = (this.at + 1) % pickable.length;
         else if (k === "up") this.at = (this.at + pickable.length - 1) % pickable.length;
         else if (k === "d" && e.modifiers.control) {
@@ -238,6 +245,8 @@ export default class Picker extends View {
               cx.notify();
             }))
           .children(rows.map((r, i) => (visible(i) ? place(row(r), i) : null)).filter(Boolean)),
-      );
+      )
+      .child(h_flex().px(10).pb(2).gap(14).text_size(11).text_color(t.dim)
+        .child("↵ go").child("tab move to group").child("ctrl+d close tab"));
   }
 }

@@ -81,6 +81,36 @@ function byTabGroup(list, tg, tabs) {
   return [...list].sort((x, y) => position(x) - position(y));
 }
 
+// tab-groups' tab.move ordering, so a moved tab lands after its new group's last tab.
+function applyOrder(space, ids) {
+  const now = space.tabs.map((t) => t.id);
+  ids.forEach((id, i) => {
+    if (now[i] === id) return;
+    run("tab.move", { id, index: i + 1 });
+    now.splice(now.indexOf(id), 1);
+    now.splice(i, 0, id);
+  });
+}
+
+// Puts a tab in a tab group (null: in none), after the group's last tab, like tab-groups' join.
+function moveTab(tabId, gid) {
+  const tg = shared(GROUPS_KEY) ?? { groups: [], tabs: {} };
+  if ((tg.tabs[tabId] ?? null) === gid) return;
+  const tabs = { ...tg.tabs };
+  if (gid) tabs[tabId] = gid;
+  else delete tabs[tabId];
+  const space = spaces().find((sp) => sp.tabs.some((x) => x.id === tabId));
+  if (space && gid) {
+    const ids = space.tabs.map((x) => x.id).filter((id) => id !== tabId);
+    const last = ids.findLastIndex((id) => tg.tabs[id] === gid);
+    if (last >= 0) {
+      ids.splice(last + 1, 0, tabId);
+      applyOrder(space, ids);
+    }
+  }
+  setShared(GROUPS_KEY, { ...tg, tabs });
+}
+
 function toggleGroup(gid) {
   const tg = shared(GROUPS_KEY);
   setShared(GROUPS_KEY, { ...tg, groups: tg.groups.map((g) => (g.id === gid ? { ...g, folded: !g.folded } : g)) });
@@ -347,6 +377,10 @@ export default class Agents extends View {
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_click(() => run("tab.select", { id: tab.id }))
+        // Drag a tab onto a group's row (or onto a tab in it) to move it there.
+        .on_mouse_down("left", (_e, cx) => { this.drag = tab.id; cx.notify(); })
+        .on_mouse_up("left", () => { if (this.drag && this.drag !== tab.id) moveTab(this.drag, groupOf(tg, tab.id)?.id ?? null); })
+        .when(this.drag === tab.id, (el) => el.opacity(0.5))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: tab.id } } });
@@ -390,6 +424,14 @@ export default class Agents extends View {
         .text_size(13.5)
         .cursor_pointer()
         .hover((s) => s.bg(`${color}40`))
+        // While a tab is being dragged, the row under the pointer says it will take it.
+        .when(Boolean(this.drag) && !g.tabs.some((x) => x.id === this.drag), (el) => el.hover((s) => s.bg(`${color}66`).border_1().border_color(color)))
+        .on_mouse_up("left", () => { if (this.drag) moveTab(this.drag, g.tabGroup?.id ?? null); })
+        .on_mouse_down("left", () => { this.drag = null; })
+        .on_mouse_down("right", (_e, cx) => {
+          cx.stop_propagation();
+          if (g.tabGroup) openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 250, props: { group: g.tabGroup.id } });
+        })
         .on_click((_e, cx) => {
           if (g.tabGroup) toggleGroup(g.tabGroup.id);
           else open ? this.folded.add(g.id) : this.folded.delete(g.id);
@@ -444,9 +486,13 @@ export default class Agents extends View {
     setAgentOrder([...agentOrder, ...list.map((a) => a.address).filter((x) => !agentOrder.includes(x))]);
 
     return v_flex()
+      .id("agents-tree")
       .size_full()
       .min_h(0)
       .bg(t.chrome)
+      // A drag ends with the button, wherever it's let go.
+      .on_mouse_up("left", (_e, cx) => { if (this.drag) { this.drag = null; cx.notify(); } })
+      .on_mouse_down_out((_e, cx) => { if (this.drag) { this.drag = null; cx.notify(); } })
       .text_size(13.5)
       .when(Boolean(root), (el) => el.child(root))
       .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().mode("always").children(rows));
