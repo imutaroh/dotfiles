@@ -103,7 +103,7 @@ GitHub の PR と Issue を一覧する TUI。`gh` の拡張機能で、Brewfile
 
 ## [Karabiner-Elements](https://karabiner-elements.pqrs.org/)
 
-キー入力のカスタマイズ。Bluetooth キーボードの接続中は内蔵キーボードを無効にする。`karabiner.json` には Cmd 単体で英数とかなを切り替えるルールも入れている。Claude デスクトップアプリのキーはここでは変えず、アプリのショートカット設定（Cmd+/）で変える。
+キー入力のカスタマイズ。Bluetooth キーボードの接続中は内蔵キーボードを無効にする。`karabiner.json` には Cmd 単体で英数とかなを切り替えるルールも入れている。Claude デスクトップアプリのキーは、アプリのショートカット設定（Cmd+/）で変える。例外は Cmd+H で、アプリ側では割り当てられないので、Claude アプリの中だけ Cmd+Shift+H に置き換えるルールを入れている（アプリ側で「前のページ領域にフォーカス」を Cmd+Shift+H にしておく）。
 
 ## [mise](https://mise.jdx.dev/)
 
