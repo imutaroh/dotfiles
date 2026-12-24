@@ -724,7 +724,7 @@
                         ]
                     },
                     {
-                        "description": "Claude アプリで Cmd+H/J/K/L をペイン移動、Cmd+P を検索にする（Herdr と同じキー）",
+                        "description": "Claude アプリで Cmd+H/L をセッションの移動、Cmd+K をチャット欄、Cmd+P を検索にする（Cmd+J は標準のターミナル開閉）",
                         "manipulators": [
                             {
                                 "type": "basic",
@@ -760,37 +760,6 @@
                             {
                                 "type": "basic",
                                 "from": {
-                                    "key_code": "j",
-                                    "modifiers": {
-                                        "mandatory": [
-                                            "command"
-                                        ],
-                                        "optional": [
-                                            "caps_lock"
-                                        ]
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "key_code": "down_arrow",
-                                        "modifiers": [
-                                            "left_command",
-                                            "left_control"
-                                        ]
-                                    }
-                                ],
-                                "conditions": [
-                                    {
-                                        "type": "frontmost_application_if",
-                                        "bundle_identifiers": [
-                                            "^com\\.anthropic\\.claudefordesktop$"
-                                        ]
-                                    }
-                                ]
-                            },
-                            {
-                                "type": "basic",
-                                "from": {
                                     "key_code": "k",
                                     "modifiers": {
                                         "mandatory": [
@@ -803,10 +772,10 @@
                                 },
                                 "to": [
                                     {
-                                        "key_code": "up_arrow",
+                                        "key_code": "h",
                                         "modifiers": [
                                             "left_command",
-                                            "left_control"
+                                            "left_shift"
                                         ]
                                     }
                                 ],
