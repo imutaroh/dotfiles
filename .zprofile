@@ -22,6 +22,8 @@ if [[ -f /opt/homebrew/bin/brew ]]; then
 elif [[ -f /usr/local/bin/brew ]]; then
   eval "$(/usr/local/bin/brew shellenv)"
 fi
+# brew cleanup（brew install / upgrade のあとにも自動で走る）が、30 日より古いダウンロードキャッシュを消す
+export HOMEBREW_CLEANUP_MAX_AGE_DAYS=30
 
 # ==================================================
 # PATH 設定

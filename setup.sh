@@ -54,9 +54,10 @@ if [ -e "$HOME/.local/share/mise/shims/node" ]; then
     link "$HOME/.local/share/mise/shims/node" ~/.local/bin/node
 fi
 
-# hview: HTML / Markdown を Herdr の html-viewer ペインで開く（yazi で選べる）
+# web: URL や手元の HTML / Markdown を Herdr のアプリ内ブラウザ（herdr-browser）で開く
 mkdir -p ~/.local/bin
-link "$DOTFILES_DIR/bin/hview" ~/.local/bin/hview
+link "$DOTFILES_DIR/bin/web" ~/.local/bin/web
+link "$DOTFILES_DIR/bin/b" ~/.local/bin/b
 
 # Codex 用のスクリプトは tomllib を使う（Python 3.11 以上）。macOS 標準の python3 は 3.9 なので使えない
 codex_python() {
@@ -126,14 +127,6 @@ link "$DOTFILES_DIR/.config/uv/uv.toml" ~/.config/uv/uv.toml
 mkdir -p ~/.config/ghostty
 link "$DOTFILES_DIR/.config/ghostty/config" ~/.config/ghostty/config
 
-# herdr は config.toml と自作スクリプトのみ管理
-# （同ディレクトリのソケット・ログ・セッション状態は対象外）
-mkdir -p ~/.config/herdr
-link "$DOTFILES_DIR/.config/herdr/config.toml" ~/.config/herdr/config.toml
-link "$DOTFILES_DIR/.config/herdr/agent-taborder-watch.py" ~/.config/herdr/agent-taborder-watch.py
-link "$DOTFILES_DIR/.config/herdr/annotate-refresh.sh" ~/.config/herdr/annotate-refresh.sh
-link "$DOTFILES_DIR/.config/herdr/sidechat.sh" ~/.config/herdr/sidechat.sh
-
 # Herdr デスクトップアプリ（herdr-app）は keys.json・settings.json・下記の自作レイアウトと mod のみ管理。
 # アプリはズーム変更などで settings.json を symlink 越しに書き込む（リンクは置き換えない。2026-10-31 実測）。
 # 同ディレクトリの AGENTS.md・*.d.ts・付属の mods / layouts・view.json 等はアプリが起動時に生成するので対象外
@@ -149,15 +142,21 @@ link "$DOTFILES_DIR/.config/herdr-app/settings.json" ~/.config/herdr-app/setting
 # tab-autoname は Claude Code が端末タイトルに書く要約をタブ名に写す mod。mine の 0px ブロックで動く。
 # tab-groups は付属 tabs の複製（タブをグループにまとめて畳む）。mine のタブバーが参照する。
 # agents-groups は付属 agents の複製（一覧を tab-groups のグループで区切る）。mine のサイドバーが参照する。
+# usage-panel はサイドバーに Claude の使用量（5 時間と週の枠）を出す。値は .claude/statusline.sh が書き出す。
+# chrome-clock は付属 workspace-chrome の複製（サイドバーのいちばん上の行。名前の横にいまの時刻を秒まで出す）。mine のサイドバーが参照する。
+# overview は全タブの要約をタブグループ別に一覧で出すポップアップ（Cmd+Shift+O）。全体の要約は同じフォルダの digest.sh が作る。
+# toast-quiet は付属 toast の複製（エージェントの完了・入力待ちの通知を Herdr の中に出さない）。mine の toast が参照する。
 # mod は main.js と mod.json だけをリンクする（同フォルダの *.d.ts・jsconfig.json はアプリが生成）
 mkdir -p ~/.config/herdr-app/layouts
 link "$DOTFILES_DIR/.config/herdr-app/layouts/mine.json" ~/.config/herdr-app/layouts/mine.json
-for mod in status-keys changes-gh files-img redpen tab-autoname tab-groups agents-groups pane-progress progress-panel; do
+for mod in status-keys changes-gh files-img redpen tab-autoname tab-groups agents-groups pane-progress progress-panel overview usage-panel chrome-clock toast-quiet; do
   mkdir -p ~/.config/herdr-app/mods/$mod
   link "$DOTFILES_DIR/.config/herdr-app/mods/$mod/main.js" ~/.config/herdr-app/mods/$mod/main.js
   link "$DOTFILES_DIR/.config/herdr-app/mods/$mod/mod.json" ~/.config/herdr-app/mods/$mod/mod.json
 done
 link "$DOTFILES_DIR/.config/herdr-app/mods/redpen/extract.py" ~/.config/herdr-app/mods/redpen/extract.py
+link "$DOTFILES_DIR/.config/herdr-app/mods/redpen/send.py" ~/.config/herdr-app/mods/redpen/send.py
+link "$DOTFILES_DIR/.config/herdr-app/mods/overview/digest.sh" ~/.config/herdr-app/mods/overview/digest.sh
 # issues（右パネルの Issues）は fork imutaroh/herdr-github-panels の mod。
 # 実体は fork の checkout なので、あるときだけ mod フォルダごとリンクする（ファイルが 4 本あり、1 本ずつは張らない）
 GITHUB_PANELS="$HOME/repos/imutaroh/herdr-github-panels"
@@ -174,14 +173,29 @@ if [ -d "$BETTER_ALERTS/mods/better-alerts" ]; then
     "$BETTER_ALERTS/helper/build.sh" "$BETTER_ALERTS/mods/better-alerts/bin"
   fi
 fi
-
-# hunk は config.toml のみ管理（同ディレクトリの state.json は対象外）
-mkdir -p ~/.config/hunk
-link "$DOTFILES_DIR/.config/hunk/config.toml" ~/.config/hunk/config.toml
-
-# plannotator-tui（herdr-annotate のレビュー画面）は config.toml のみ管理
-mkdir -p ~/.config/plannotator-tui
-link "$DOTFILES_DIR/.config/plannotator-tui/config.toml" ~/.config/plannotator-tui/config.toml
+# better-changes（右パネルの Changes。中央のタブに差分を出し、左右に並べられる）と better-icons（そのファイルアイコン）も同じ fork の mod。
+# リンクではアイコンが読まれないので、fork の sync.sh でコピーする。fork を更新したら setup.sh をもう一度走らせる
+if [ -d "$HOME/repos/imutaroh/herdr-mods/better-changes/mods/better-changes" ]; then
+  sh "$HOME/repos/imutaroh/herdr-mods/better-icons/sync.sh"
+  sh "$HOME/repos/imutaroh/herdr-mods/better-changes/sync.sh"
+fi
+# auto-title（タブ名を自動で付ける常駐プログラムの入れ口。Cmd+Alt+T）は kryptamine/herdr-auto-title（MIT）の mod。
+# checkout があるときだけフォルダごとリンクする。常駐プログラム本体は、ポップアップの Install を押すと入る
+AUTO_TITLE="$HOME/repos/others/herdr-auto-title/mod/mods/auto-title"
+if [ -d "$AUTO_TITLE" ]; then
+  link "$AUTO_TITLE" ~/.config/herdr-app/mods/auto-title
+fi
+# アプリ内ブラウザ（herdr-browser と mod の browser-pane / browser-link）は tanuuuuuuu/dotfiles のもの。
+# ライセンスが無く再配布できないので、このリポジトリには入れない。手元の checkout（imutaro-pane ブランチ。
+# ブラウザの置き場所を、レイアウトの列からタブの中のペインに変えてある）があるときだけリンクし、Electron を入れる
+TANU="$HOME/repos/others/tanu-dotfiles"
+if [ -x "$TANU/herdr-browser/herdr-browser" ]; then
+  # Electron と mod の browser-pane / browser-link は、checkout の install.sh が入れる（mods フォルダへのリンクも張る）
+  sh "$TANU/herdr-browser/install.sh"
+  link "$TANU/herdr-browser/herdr-browser" ~/.local/bin/herdr-browser
+  # shortcuts（Cmd+/ のショートカット一覧）も同じ checkout から。自分のキーの説明は同じブランチの sheet.js に足してある
+  link "$TANU/.config/herdr-app/mods/shortcuts" ~/.config/herdr-app/mods/shortcuts
+fi
 
 # yazi は yazi.toml のみ管理（keymap / theme を足すときはここにも追加）
 mkdir -p ~/.config/yazi
@@ -219,6 +233,9 @@ mkdir -p ~/.claude/hooks
 link "$DOTFILES_DIR/.claude/hooks/play-sound.sh" ~/.claude/hooks/play-sound.sh
 link "$DOTFILES_DIR/.claude/hooks/log-session-stop.sh" ~/.claude/hooks/log-session-stop.sh
 link "$DOTFILES_DIR/.claude/hooks/block-main-edit.sh" ~/.claude/hooks/block-main-edit.sh
+link "$DOTFILES_DIR/.claude/hooks/artifact-to-browser.sh" ~/.claude/hooks/artifact-to-browser.sh
+link "$DOTFILES_DIR/.claude/hooks/session-summary.sh" ~/.claude/hooks/session-summary.sh
+link "$DOTFILES_DIR/.claude/hooks/pr-on-push.sh" ~/.claude/hooks/pr-on-push.sh
 
 mkdir -p ~/.claude/output-styles
 link "$DOTFILES_DIR/.claude/output-styles/15sai.md" ~/.claude/output-styles/15sai.md
@@ -227,15 +244,6 @@ link "$DOTFILES_DIR/.claude/output-styles/15sai.md" ~/.claude/output-styles/15sa
 # 初回だけ配布し、以降は ./sync-settings.sh で実環境から dotfiles に取り込む。
 if [ ! -e ~/.claude/settings.json ]; then
     cp "$DOTFILES_DIR/.claude/settings.json" ~/.claude/settings.json
-fi
-
-# herdr の Claude integration: Claude Code の SessionStart hook でセッション ID を herdr に報告する。
-# herdr-annotate（Cmd+U）が「そのペインの Claude の返答」を特定するのに必要（無いと全体で最新の
-# transcript を拾って別セッションの返答が開く）。冪等。settings.json に hook を追記し、
-# hook 本体 ~/.claude/hooks/herdr-agent-state.sh は herdr が生成・管理する（dotfiles 管理外）。
-# 上の cp より後に置く。先に実行すると settings.json を作ってしまい、dotfiles の設定が配られない
-if command -v herdr >/dev/null 2>&1; then
-    herdr integration install claude >/dev/null || echo "herdr integration install claude に失敗しました"
 fi
 
 # skillsはディレクトリ全体をシンボリックリンク

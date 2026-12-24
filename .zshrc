@@ -81,83 +81,17 @@ y() {
 alias c='claude'
 # cm: 司令塔の会話（.claude/agents/master.md）として Claude を起動する
 alias cm='claude --agent master'
-# icat: ターミナルに画像を表示（herdr 越しだと自動判定を誤るので kitty protocol を明示）
-alias icat='chafa -f kitty'
+# claude-events: MCP イベント（サーバーからの通知を Claude が購読する機能。ベータ）を、この起動だけ有効にする
+#   イベントに対応した HTTP / stdio の MCP サーバー用。claude.ai のコネクタは対象外
+#   イベントには他人が書いた文（プロンプトインジェクション）が入りうる。席を外していても、Claude は今の権限のままイベントに反応しうる
+#   常時は有効にしない。Code Mode は切って起動する。出典: https://code.claude.com/docs/en/mcp
+claude-events() {
+  CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0 claude "$@"
+}
 # codex-hud: Codex の隣ペインに Claude Code 風の複数行ステータス（ctx / 5h / 7d バー）を出す
 #   herdr で Codex のペインを prefix+minus で上下分割 → 下で codex-hud
 #   パスは ~/.zshrc のリンク先から求める（dotfiles を別の場所に置いても動く）
 alias codex-hud="bash ${${(%):-%x}:A:h}/.codex/scripts/codex-hud.sh"
-# nh: Hunk を自動リロード付きで起動
-#   nh        → 全差分（main 分岐点から手元の未コミット編集まで）。分岐点が取れなければ nh c と同じ
-#   nh c      → 前回 commit してからの手元の編集だけ
-#   nh p      → 前回 push してからの差分（push 先ブランチ @{push} 基準）
-#   nh <args> → hunk diff --watch にそのまま渡す（例: nh main...HEAD / nh -- path）
-nh() {
-  if [[ $1 == c ]]; then
-    shift
-    hunk diff --watch "$@"
-    return
-  fi
-  if [[ $1 == p ]]; then
-    shift
-    local pushed base
-    pushed=$(git rev-parse '@{push}' 2>/dev/null) \
-      || pushed=$(git rev-parse '@{upstream}' 2>/dev/null)
-    if [[ -z $pushed ]]; then
-      echo "nh: push 先が見つかりません（このブランチはまだ push していない可能性）" >&2
-      return 1
-    fi
-    # ref を直接使うと、リモート側だけにあるコミットが「逆向きの差分」として
-    # 混ざるため、共通祖先（= 実際に push した地点）を基準にする
-    base=$(git merge-base "$pushed" HEAD)
-    hunk diff --watch "$base" "$@"
-    return
-  fi
-  if (( $# )); then
-    hunk diff --watch "$@"
-    return
-  fi
-  local base
-  base=$(git merge-base origin/HEAD HEAD 2>/dev/null) \
-    || base=$(git merge-base origin/main HEAD 2>/dev/null) \
-    || base=$(git merge-base origin/master HEAD 2>/dev/null)
-  if [[ -n $base ]]; then
-    hunk diff --watch "$base"
-  else
-    hunk diff --watch
-  fi
-}
-
-# desk: herdr に開発用の新しい Space（IDE 構成）を一発で組む（実行時のカレントディレクトリ基準）
-#   Space 名: ディレクトリ名
-#   タブ1「cchunk」: 左 Claude Code（50%）/ 右 hunk diff --watch
-#   タブ2「nvim」  : nvim
-#   引数でディレクトリ指定（省略時はカレントディレクトリ）
-desk() {
-  local dir="${1:-$PWD}"
-  dir=${dir:A}  # cd を使わず絶対パス化（chpwd フックの発火を避ける）
-  [[ -d $dir ]] || { echo "desk: ディレクトリがありません: $1" >&2; return 1; }
-  if [[ -z $1 && $dir == "$HOME" ]]; then
-    echo "desk: ホームディレクトリで実行しています。リポジトリに cd してから実行するか、desk <dir> で指定してください（本当にホームで開くなら desk ~）" >&2
-    return 1
-  fi
-  local out ws t1 p1 p2 p3
-  out=$(herdr workspace create --cwd "$dir" --label "${dir:t}" --focus) || {
-    echo "desk: herdr の Space 作成に失敗しました（herdr 内で実行していますか？）" >&2
-    return 1
-  }
-  ws=$(echo "$out" | jq -r '.result.workspace.workspace_id // empty')
-  t1=$(echo "$out" | jq -r '.result.root_pane.tab_id // empty')
-  p1=$(echo "$out" | jq -r '.result.root_pane.pane_id // empty')
-  [[ -z $ws || -z $p1 ]] && { echo "desk: herdr の応答を解析できませんでした" >&2; return 1; }
-  herdr tab rename "$t1" cchunk >/dev/null
-  p2=$(herdr pane split "$p1" --direction right --ratio 0.5 --cwd "$dir" --no-focus | jq -r '.result.pane.pane_id // empty')
-  herdr pane run "$p1" "claude" >/dev/null
-  [[ -n $p2 ]] && herdr pane run "$p2" "hunk diff --watch" >/dev/null
-  p3=$(herdr tab create --workspace "$ws" --cwd "$dir" --label nvim --no-focus | jq -r '.result.root_pane.pane_id // empty')
-  [[ -n $p3 ]] && herdr pane run "$p3" "nvim" >/dev/null
-}
-
 # ==================================================
 # Ghostty ヘルパー関数
 # ==================================================

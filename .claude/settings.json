@@ -4,7 +4,10 @@
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
     "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1",
     "CLAUDE_CODE_PLUGIN_DIRS": "~/dotfiles/.claude/mods/image-view-bytes",
-    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1",
+    "CLAUDE_CODE_ARTIFACT_AUTO_OPEN": "0",
+    "BROWSER": "web",
+    "CLAUDE_CODE_WEB_SEARCH_MODEL": "claude-sonnet-5-6"
   },
   "permissions": {
     "allow": [
@@ -120,8 +123,8 @@
     ]
   },
   "fallbackModel": [
-    "claude-opus-5-5",
-    "claude-sonnet-5-5"
+    "claude-sonnet-5-6",
+    "claude-opus-5-5"
   ],
   "deniedMcpServers": [
     {
@@ -156,6 +159,11 @@
           {
             "type": "command",
             "command": "bash ~/.claude/hooks/log-session-stop.sh",
+            "async": true
+          },
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/session-summary.sh",
             "async": true
           }
         ]
@@ -227,11 +235,34 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Artifact|mcp__claude-artifacts__.*)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/artifact-to-browser.sh",
+            "async": true
+          }
+        ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/pr-on-push.sh",
+            "timeout": 20
+          }
+        ]
+      }
     ]
   },
   "statusLine": {
     "type": "command",
-    "command": "~/.claude/statusline.sh"
+    "command": "~/.claude/statusline.sh",
+    "refreshInterval": 60
   },
   "enabledPlugins": {
     "frontend-design@claude-plugins-official": false,
@@ -248,6 +279,7 @@
     }
   },
   "outputStyle": "default",
+  "viewMode": "focus",
   "language": "japanese",
   "modelSettings": {
     "claude-opus-5": {
@@ -259,6 +291,12 @@
     "claude-sonnet-5-5": {
       "effortLevel": "low"
     },
+    "claude-opus-5-6": {
+      "effortLevel": "medium"
+    },
+    "claude-sonnet-5-6": {
+      "effortLevel": "low"
+    },
     "claude-fable-5-2": {
       "effortLevel": "medium"
     }
@@ -267,7 +305,6 @@
   "awaySummaryEnabled": false,
   "showClearContextOnPlanAccept": true,
   "tui": "fullscreen",
-  "viewMode": "focus",
   "voice": {
     "enabled": true,
     "mode": "hold"

@@ -22,6 +22,7 @@
     "cmd-shift-d": "pane.split:down",
     "cmd-shift-w": "space.close",
     "cmd-shift-enter": "pane.zoom",
+    "cmd-alt-e": "status-keys.equalize",
     "cmd-alt-left": "pane.go:left",
     "cmd-alt-right": "pane.go:right",
     "cmd-alt-up": "pane.go:up",
@@ -32,9 +33,10 @@
     "cmd-alt-shift-down": "pane.swap:down",
     "f2": "tab.rename",
     "shift-f2": "space.rename",
-    "cmd-/": "app.help",
-    "cmd-shift-/": "app.help",
+    "cmd-/": "mod.open:shortcuts",
+    "cmd-shift-/": "mod.open:shortcuts",
     "cmd-b": "layout.toggle:sidebar",
+    "cmd-shift-b": "status-keys.browser",
     "cmd-=": "app.zoom_in",
     "cmd-+": "app.zoom_in",
     "cmd--": "app.zoom_out",
@@ -68,7 +70,10 @@
     "cmd-shift-e": "status-keys.cycle",
     "cmd-shift-g": "status-keys.changes",
     "cmd-shift-i": "status-keys.issues",
-    "cmd-u": "mod.open:redpen"
+    "cmd-shift-j": "status-keys.unread",
+    "cmd-u": "mod.open:redpen",
+    "cmd-shift-o": "mod.open:overview",
+    "cmd-alt-t": "mod.open:auto-title"
   },
   "layout:mine": {
     "cmd-o": "mod.open:tab-groups"
