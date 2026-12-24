@@ -159,6 +159,7 @@ link "$DOTFILES_DIR/.config/herdr-app/mods/redpen/extract.py" ~/.config/herdr-ap
 link "$DOTFILES_DIR/.config/herdr-app/mods/redpen/send.py" ~/.config/herdr-app/mods/redpen/send.py
 link "$DOTFILES_DIR/.config/herdr-app/mods/overview/digest.sh" ~/.config/herdr-app/mods/overview/digest.sh
 link "$DOTFILES_DIR/.config/herdr-app/mods/agents-groups/crown.svg" ~/.config/herdr-app/mods/agents-groups/crown.svg
+link "$DOTFILES_DIR/.config/herdr-app/mods/agents-groups/globe.svg" ~/.config/herdr-app/mods/agents-groups/globe.svg
 # issues（右パネルの Issues）は fork imutaroh/herdr-github-panels の mod。
 # 実体は fork の checkout なので、あるときだけ mod フォルダごとリンクする（ファイルが 4 本あり、1 本ずつは張らない）
 GITHUB_PANELS="$HOME/repos/imutaroh/herdr-github-panels"

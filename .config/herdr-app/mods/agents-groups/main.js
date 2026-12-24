@@ -1,5 +1,5 @@
 // The sidebar as a tree: the first tab in the bar (the orchestrator, master) at the root with
-// a crown and its panes under it, then the tab groups, each group's tabs, each tab's panes
+// a crown (its own panes aren't listed), then the tab groups, each group's tabs, each tab's panes
 // (an agent's session, or the program in it: Neovim, zsh · folder), and sub-agents under agents.
 //
 // Changed from the `agents` mod shipped with Herdr (https://github.com/herdrdev/herdr-app, Apache-2.0):
@@ -60,6 +60,8 @@ const ROW = 32;
 const STEP = 16;
 // The orchestrator's badge behind its crown.
 const ROOT_COLOR = "#e8c46b";
+// The globe of a browser pane.
+const BROWSER_COLOR = "#6ea8fe";
 
 const GROUPS_KEY = "tab-groups";
 // The same colors as tab-groups.
@@ -281,7 +283,8 @@ export default class Agents extends View {
       order.push(p.pane);
       const a = agentOf.get(p.pane);
       const subs = a ? this.tree(all, a.address) : [];
-      const pic = icon(p.program, 16, t.foreground);
+      const browser = !p.terminal && /browser/i.test(`${p.mod ?? ""} ${p.title ?? ""}`);
+      const pic = browser ? svg("mods/agents-groups/globe.svg").size(16).flex_none().text_color(BROWSER_COLOR) : icon(p.program, 16, t.foreground);
       const on = p.pane === focusedPane;
       const name = a
         ? detail.get(a.address) ?? a.program?.name ?? label(a)
@@ -413,14 +416,11 @@ export default class Agents extends View {
       .child(div().flex_1().min_w(0).truncate().text_size(14).font_semibold().text_color(t.foreground).child(clean(rootTab.name) || "master"))
       .when(Boolean(rootTop) && rootTop !== "idle", (el) => el.child(this.status(t, { status: rootTop })));
 
-    const kids = [
-      ...(rootTab ? panesOf(rootTab.id) : []).map((p) => ({ pane: p })),
-      ...groups.map((g) => ({ group: g })),
-    ];
+    // The master tab's own panes aren't listed: its row stands for the whole tab.
+    const kids = groups.map((g) => ({ group: g }));
     const rows = kids.flatMap((k, i) => {
       const last = i === kids.length - 1;
       const branch = last ? "└" : "├", pass = last ? "" : "│";
-      if (k.pane) return paneRows(k.pane, [branch]);
       const shownTabs = shownOf(k.group);
       return [header(k.group, [branch]), ...shownTabs.flatMap((tab, j) => {
         const tl = j === shownTabs.length - 1;
