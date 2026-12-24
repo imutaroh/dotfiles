@@ -56,6 +56,8 @@ const kidStatus = (k, listed) => {
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
 const ROW = 32;
+// A pane sits under its tab in a lower, smaller row.
+const PANE_ROW = 28;
 // Each tree level steps in this far.
 const STEP = 16;
 // The orchestrator's badge behind its crown.
@@ -160,7 +162,7 @@ export default class Agents extends View {
     return h_flex()
       .id(`sub-${k.address}`)
       .pr(6)
-      .h(ROW)
+      .h(PANE_ROW)
       .flex_none()
       .gap(0)
       .items_center()
@@ -168,7 +170,7 @@ export default class Agents extends View {
       .when(on, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
       .on_click(() => this.peek(k.address))
-      .children(this.rail(t, [...lead, ...s.lines]))
+      .children(this.rail(t, [...lead, ...s.lines], PANE_ROW))
       .when(Boolean(pic), el => el.child(div().ml(2).mr(6).child(pic)))
       .child(div().flex_1().truncate().text_color(on ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
       .child(this.status(t, { status: st }));
@@ -275,7 +277,7 @@ export default class Agents extends View {
     };
 
     const order = []; // panes, in the tree's order, for Cmd+Shift+] / [ and agent.next
-    const lines = (h_lead) => h_flex().gap(0).flex_none().children(this.rail(t, h_lead));
+    const lines = (lead, h = ROW) => h_flex().gap(0).flex_none().children(this.rail(t, lead, h));
     const base = (path) => (path ?? "").split("/").filter(Boolean).pop() ?? "";
 
     // A pane's row: an agent's session, or the program in it (Neovim, zsh · folder), or a mod's name.
@@ -295,7 +297,8 @@ export default class Agents extends View {
       const row = h_flex()
         .id(`pn-${p.pane}`)
         .pr(8)
-        .h(ROW)
+        .h(PANE_ROW)
+        .text_size(12.5)
         .flex_none()
         .items_center()
         .gap(8)
@@ -308,7 +311,7 @@ export default class Agents extends View {
           cx.stop_propagation();
           openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: p.tab, space: a?.space } } });
         })
-        .child(lines(lead))
+        .child(lines(lead, PANE_ROW))
         .child(div().id(`pic-${p.pane}`).w(16).flex_none()
           .when(subs.length > 0, (el) => el.on_click((_e, cx) => {
             cx.stop_propagation();
@@ -347,8 +350,10 @@ export default class Agents extends View {
           cx.stop_propagation();
           openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: tab.id } } });
         })
+        .when(tab.active, (el) => el.bg(t.raised))
         .child(lines(lead))
-        .child(div().flex_1().min_w(0).truncate().font_medium().text_color(tab.active ? t.foreground : t.muted).child(clean(tab.name) || `Tab ${tabs.indexOf(tab) + 1}`))
+        .child(svg("mods/agents-groups/tab.svg").size(15).flex_none().text_color(tab.active ? t.foreground : t.muted))
+        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(t.foreground).child(clean(tab.name) || `Tab ${tabs.indexOf(tab) + 1}`))
         .when(Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })));
     };
 
@@ -371,26 +376,29 @@ export default class Agents extends View {
     const header = (g, lead) => {
       const open = isOpen(g);
       const top = topOf(g.tabs.map((x) => x.id));
+      const color = g.tabGroup ? (COLORS[g.tabGroup.color] ?? "#888888") : "#888888";
       return h_flex()
         .id(g.id)
         .pr(8)
-        .h(ROW)
+        .h(36)
         .flex_none()
-        .gap(6)
+        .gap(8)
         .items_center()
-        .mt(4)
-        .text_size(12.5)
+        .mt(6)
+        .rounded(8)
+        .bg(`${color}26`)
+        .text_size(13.5)
         .cursor_pointer()
-        .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .hover((s) => s.bg(`${color}40`))
         .on_click((_e, cx) => {
           if (g.tabGroup) toggleGroup(g.tabGroup.id);
           else open ? this.folded.add(g.id) : this.folded.delete(g.id);
           cx.notify();
         })
-        .child(lines(lead))
-        .child(div().size(8).rounded(4).flex_none().bg(g.tabGroup ? (COLORS[g.tabGroup.color] ?? t.accent) : t.dim))
-        .child(div().truncate().text_color(t.muted).child(g.label))
-        .child(div().text_color(t.dim).child(String(g.tabs.length)))
+        .child(lines(lead, 36))
+        .child(div().size(10).rounded(5).flex_none().bg(color))
+        .child(div().truncate().font_bold().text_color(t.foreground).child(g.label))
+        .child(div().px(6).rounded(9).bg(`${color}40`).text_size(11).font_semibold().text_color(t.foreground).child(String(g.tabs.length)))
         .child(div().flex_1())
         .when(!open, (el) => el
           .when(Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })))
