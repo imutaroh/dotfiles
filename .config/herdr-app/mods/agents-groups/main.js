@@ -303,7 +303,6 @@ export default class Agents extends View {
         .items_center()
         .gap(8)
         .rounded(8)
-        .when(on, (el) => el.bg(t.selected))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_click(() => run("pane.focus", { pane: p.pane }))
@@ -312,6 +311,8 @@ export default class Agents extends View {
           openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: p.tab, space: a?.space } } });
         })
         .child(lines(lead, PANE_ROW))
+        // Where you are: a short accent bar before the focused pane, nothing around it.
+        .child(div().w(3).h(14).ml(-5).mr(-6).flex_none().rounded(2).when(on, (el) => el.bg(t.accent)))
         .child(div().id(`pic-${p.pane}`).w(16).flex_none()
           .when(subs.length > 0, (el) => el.on_click((_e, cx) => {
             cx.stop_propagation();
@@ -319,7 +320,7 @@ export default class Agents extends View {
             cx.notify();
           }))
           .when(Boolean(pic), (el) => el.child(pic)))
-        .child(div().flex_1().min_w(0).truncate().text_color(a && (a.status !== "idle" || on) ? t.foreground : t.muted).child(name))
+        .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted).when(on, (el) => el.font_medium()).child(name))
         .when(Boolean(machine), (el) => el.child(div().text_size(10).text_color(t.dim).child(machine)))
         .when(subs.length > 0, (el) => el.child(fold(a, subs)))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
@@ -350,10 +351,9 @@ export default class Agents extends View {
           cx.stop_propagation();
           openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: tab.id } } });
         })
-        .when(tab.active, (el) => el.bg(t.raised))
         .child(lines(lead))
-        .child(svg("mods/agents-groups/tab.svg").size(15).flex_none().text_color(tab.active ? t.foreground : t.muted))
-        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(t.foreground).child(clean(tab.name) || `Tab ${tabs.indexOf(tab) + 1}`))
+        .child(svg("mods/agents-groups/tab.svg").size(14).flex_none().text_color(tab.active ? t.accent : t.dim))
+        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(tab.active ? t.foreground : t.muted).child(clean(tab.name) || `Tab ${tabs.indexOf(tab) + 1}`))
         .when(Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })));
     };
 
