@@ -54,7 +54,9 @@ const kidStatus = (k, listed) => {
   const s = listed.get(k.address) ?? k.status;
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
-const ROW = 24;
+const ROW = 32;
+// Each tree level steps in this far.
+const STEP = 16;
 // The orchestrator's badge behind its crown.
 const ROOT_COLOR = "#e8c46b";
 
@@ -188,10 +190,10 @@ export default class Agents extends View {
   // One column of the tree's lines, 12px wide and as tall as a row:
   // "│" passes by, "├" branches off, "└" is the last branch, "" is empty.
   rail(t, lines, h = ROW) {
-    return lines.map((l) => div().w(12).h(h).flex_none().relative()
-      .when(l === "│" || l === "├", (el) => el.child(div().absolute().left(5).top(0).bottom(0).w(1).bg(t.border)))
-      .when(l === "└", (el) => el.child(div().absolute().left(5).top(0).h(h / 2).w(1).bg(t.border)))
-      .when(l === "├" || l === "└", (el) => el.child(div().absolute().left(5).top(h / 2).w(6).h(1).bg(t.border))));
+    return lines.map((l) => div().w(STEP).h(h).flex_none().relative()
+      .when(l === "│" || l === "├", (el) => el.child(div().absolute().left(6).top(0).bottom(0).w(1).bg(t.border)))
+      .when(l === "└", (el) => el.child(div().absolute().left(6).top(0).h(h / 2).w(1).bg(t.border)))
+      .when(l === "├" || l === "└", (el) => el.child(div().absolute().left(6).top(h / 2).w(STEP - 8).h(1).bg(t.border))));
   }
 
   render(cx) {
@@ -273,7 +275,7 @@ export default class Agents extends View {
     // An agent's row, after the tree lines `lead`, then its live sub-agents under it.
     const agentRows = (a, lead) => {
       const subs = this.tree(all, a.address);
-      const pic = icon(a.program, 14, t.foreground);
+      const pic = icon(a.program, 16, t.foreground);
       const more = detail.get(a.address);
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
@@ -301,11 +303,12 @@ export default class Agents extends View {
       const name = more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
       const row = h_flex()
         .id(`ag-${a.address}`)
-        .pr(6)
+        .pr(8)
         .h(ROW)
         .flex_none()
         .items_center()
-        .gap(6)
+        .gap(8)
+        .rounded(8)
         .when(a.focused, el => el.bg(t.selected))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
@@ -330,7 +333,7 @@ export default class Agents extends View {
         .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
         .when(this.hovered === a.address, el => el.child(pin))
-        .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(10.5).text_color(t.dim).child(duration(now - when))))
+        .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
         .child(this.status(t, a));
       if (this.folded.has(a.address)) return [row];
       const under = lead.map((l) => (l === "├" || l === "│" ? "│" : ""));
@@ -362,7 +365,8 @@ export default class Agents extends View {
         .flex_none()
         .gap(6)
         .items_center()
-        .text_size(11.5)
+        .mt(4)
+        .text_size(12.5)
         .cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => {
@@ -385,11 +389,11 @@ export default class Agents extends View {
     const lone = rootAgents.length === 1 ? rootAgents[0] : null;
     const root = rootTab && h_flex()
       .id("ag-root")
-      .h(30)
-      .pl(6)
-      .pr(6)
+      .h(48)
+      .pl(12)
+      .pr(12)
       .flex_none()
-      .gap(7)
+      .gap(10)
       .items_center()
       .border_b(1)
       .border_color(t.border)
@@ -397,9 +401,9 @@ export default class Agents extends View {
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .on_click(() => (lone ? run("pane.focus", { pane: lone.pane }) : run("tab.select", { id: rootTab.id })))
-      .child(div().size(18).flex_none().rounded(5).bg(ROOT_COLOR).flex().items_center().justify_center()
-        .child(svg("mods/agents-groups/crown.svg").size(13).text_color("#1d2026")))
-      .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(t.foreground).child(clean(rootTab.name) || "master"))
+      .child(div().size(24).flex_none().rounded(7).bg(ROOT_COLOR).flex().items_center().justify_center()
+        .child(svg("mods/agents-groups/crown.svg").size(16).text_color("#1d2026")))
+      .child(div().flex_1().min_w(0).truncate().text_size(14).font_semibold().text_color(t.foreground).child(clean(rootTab.name) || "master"))
       .when(Boolean(rootTop), (el) => el.child(this.status(t, rootTop)));
 
     const kids = [
@@ -418,11 +422,11 @@ export default class Agents extends View {
       .size_full()
       .min_h(0)
       .bg(t.chrome)
-      .text_size(12.5)
+      .text_size(13.5)
       .when(Boolean(root), (el) => el.child(root))
       .when(list.length === 0, (el) =>
         el.child(div().px(8).py(6).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).pl(6).overflow_y_scrollbar().mode("always").children(rows));
+      .child(v_flex().id("ag-list").flex_1().min_h(0).pl(12).pr(4).pt(6).pb(12).overflow_y_scrollbar().mode("always").children(rows));
   }
 }
