@@ -145,11 +145,12 @@ link "$DOTFILES_DIR/.config/herdr-app/settings.json" ~/.config/herdr-app/setting
 # usage-panel はサイドバーに Claude の使用量（5 時間と週の枠）を出す。値は .claude/statusline.sh が書き出す。
 # chrome-clock は付属 workspace-chrome の複製（サイドバーのいちばん上の行。名前の横にいまの時刻を秒まで出す）。mine のサイドバーが参照する。
 # overview は全タブの要約をタブグループ別に一覧で出すポップアップ（Cmd+Shift+O）。全体の要約は同じフォルダの digest.sh が作る。
+# new-menu-tabs は付属 new-menu の複製（タブバーの + のメニュー。New space と worktree の行を外した）。tab-groups が開く。
 # toast-quiet は付属 toast の複製（エージェントの完了・入力待ちの通知を Herdr の中に出さない）。mine の toast が参照する。
 # mod は main.js と mod.json だけをリンクする（同フォルダの *.d.ts・jsconfig.json はアプリが生成）
 mkdir -p ~/.config/herdr-app/layouts
 link "$DOTFILES_DIR/.config/herdr-app/layouts/mine.json" ~/.config/herdr-app/layouts/mine.json
-for mod in status-keys changes-gh files-img redpen tab-autoname tab-groups agents-groups pane-progress progress-panel overview usage-panel chrome-clock toast-quiet; do
+for mod in status-keys changes-gh files-img redpen tab-autoname tab-groups agents-groups pane-progress progress-panel overview usage-panel chrome-clock toast-quiet new-menu-tabs; do
   mkdir -p ~/.config/herdr-app/mods/$mod
   link "$DOTFILES_DIR/.config/herdr-app/mods/$mod/main.js" ~/.config/herdr-app/mods/$mod/main.js
   link "$DOTFILES_DIR/.config/herdr-app/mods/$mod/mod.json" ~/.config/herdr-app/mods/$mod/mod.json

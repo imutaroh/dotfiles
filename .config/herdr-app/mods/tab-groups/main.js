@@ -459,7 +459,7 @@ class Bar {
         .on_mouse_move((e, cx) => { const to = this.gap(e); if (to) this.aim(to, cx); })
         .on_mouse_up("left", (e) => { const to = this.gap(e); if (to) { this.drop(this.pressed, to, space); this.pressed = null; } })
         .children(strip))
-      .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
+      .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu-tabs", kind: "popup", width: 250, height: 512 })))
       .children(PANEL_BUTTONS.filter((b) => enabled.includes(b.id)).map((b) => panelButton(b.id, b.label, b.icon)))
       .when(w?.buttons, (el) => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))

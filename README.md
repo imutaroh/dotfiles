@@ -63,4 +63,4 @@ zsh・git・Ghostty・Starship・Neovim の設定と、それが使うアプリ�
 | 場所 | 由来 | ライセンス |
 |------|------|------------|
 | `.claude/mods/image-view-bytes/` | [claude-image-view](https://github.com/jarrodwatts/claude-image-view)。改変あり | [MIT](LICENSES/claude-image-view-MIT.txt) |
-| `.config/herdr-app/mods/changes-gh/`、`files-img/`、`status-keys/`、`tab-groups/`、`agents-groups/`、`pane-progress/`、`.config/herdr-app/layouts/mine.json` | [Herdr](https://herdr.dev) 付属の mod とレイアウトを複製して改変 | [Apache-2.0](LICENSES/Herdr-Apache-2.0.txt) |
+| `.config/herdr-app/mods/changes-gh/`、`files-img/`、`status-keys/`、`tab-groups/`、`agents-groups/`、`pane-progress/`、`new-menu-tabs/`、`.config/herdr-app/layouts/mine.json` | [Herdr](https://herdr.dev) 付属の mod とレイアウトを複製して改変 | [Apache-2.0](LICENSES/Herdr-Apache-2.0.txt) |
