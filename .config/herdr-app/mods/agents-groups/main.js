@@ -194,7 +194,7 @@ export default class Agents extends View {
       .when(l === "├" || l === "└", (el) => el.child(div().absolute().left(6).top(h / 2).w(STEP - 8).h(1).bg(t.border))));
   }
 
-  // Cmd+Shift+] / [ (keys.json "agents-groups.next" / ".prev"): the next or previous pane
+  // Cmd+] / [ (keys.json "agents-groups.next" / ".prev"): the next or previous pane
   // in the tree's order, across tabs.
   step(by) {
     const order = this.navPanes ?? [];
@@ -436,7 +436,7 @@ export default class Agents extends View {
         return [tabRow(tab, [pass, tl ? "└" : "├"]), ...ps.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === ps.length - 1 ? "└" : "├"]))];
       })];
     });
-    // Cmd+Shift+] / [ go through every pane: the master tab's first, then every tab of every
+    // Cmd+] / [ go through every pane: the master tab's first, then every tab of every
     // group in the tree's order, folded groups too, terminals, agents and mods alike.
     this.navPanes = [rootTab, ...groups.flatMap((g) => g.tabs)].filter(Boolean).flatMap((tab) => panesOf(tab.id).map((p) => p.pane));
     const byPane = new Map(list.map((a) => [a.pane, a.address]));
