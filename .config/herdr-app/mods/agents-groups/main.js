@@ -276,7 +276,7 @@ export default class Agents extends View {
         .when(!open, (el) => el.child(String(subs.length)));
     };
 
-    const order = []; // panes, in the tree's order, for Cmd+Shift+] / [ and agent.next
+    const order = []; // the listed panes, in the tree's order, for agent.next
     const lines = (lead, h = ROW) => h_flex().gap(0).flex_none().children(this.rail(t, lead, h));
     const base = (path) => (path ?? "").split("/").filter(Boolean).pop() ?? "";
 
@@ -436,7 +436,9 @@ export default class Agents extends View {
         return [tabRow(tab, [pass, tl ? "└" : "├"]), ...ps.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === ps.length - 1 ? "└" : "├"]))];
       })];
     });
-    this.navPanes = order;
+    // Cmd+Shift+] / [ go through every pane: the master tab's first, then every tab of every
+    // group in the tree's order, folded groups too, terminals, agents and mods alike.
+    this.navPanes = [rootTab, ...groups.flatMap((g) => g.tabs)].filter(Boolean).flatMap((tab) => panesOf(tab.id).map((p) => p.pane));
     const byPane = new Map(list.map((a) => [a.pane, a.address]));
     const agentOrder = order.map((p) => byPane.get(p)).filter(Boolean);
     setAgentOrder([...agentOrder, ...list.map((a) => a.address).filter((x) => !agentOrder.includes(x))]);
