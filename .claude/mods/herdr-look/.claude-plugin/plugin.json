@@ -1,0 +1,9 @@
+{
+  "name": "herdr-look",
+  "version": "0.1.0",
+  "description": "Gives the Code tab of the Claude desktop app the look of my Herdr layout: a slate gradient, rounded message cards and a code font. /plain puts the app's own look back.",
+  "author": {
+    "name": "imutaroh",
+    "url": "https://github.com/imutaroh"
+  }
+}

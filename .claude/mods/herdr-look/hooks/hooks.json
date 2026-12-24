@@ -1,0 +1,4 @@
+{
+  "description": "The Herdr look: session.start sets it, a Backdrop hook draws the gradient, /plain clears it",
+  "modules": ["./register.tsx"]
+}

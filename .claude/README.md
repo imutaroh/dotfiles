@@ -29,7 +29,7 @@ Claude Code のユーザーレベル設定。`setup.sh` が項目ごとに `~/.c
 │   ├── dbt-reviewer.md
 │   └── log-reader.md
 ├── skills/                 # カスタムスキル
-└── mods/                   # 自作プラグイン（image-view-bytes は常用、ほかは試作）
+└── mods/                   # 自作プラグイン（image-view-bytes は常用、herdr-look は Code タブの見た目、ほかは試作）
 ```
 
 ## settings.json
@@ -150,6 +150,7 @@ Claude Code のプラグインとして書いたもの。`setup.sh` では配置
 | 名前 | 使い方 | 説明 |
 |------|--------|------|
 | `image-view-bytes` | 常用。`settings.json` の `env` にある `CLAUDE_CODE_PLUGIN_DIRS` で読み込む | 貼った画像のサムネイルを入力欄の上に出す。[claude-image-view](https://github.com/jarrodwatts/claude-image-view) を改変し、ファイルのパスではなく画像の中身を端末へ送る。Herdr デスクトップ版のように画像ファイルを読まない端末でも映る |
+| `herdr-look` | 使うときは `CLAUDE_CODE_PLUGIN_DIRS` に `:` 区切りでパスを足す（次に開くセッションから効く） | デスクトップアプリの Code タブを Herdr に近い見た目にする（縦のグラデーション、角丸のカード、等幅の文字）。`/plain` でそのセッションだけ元に戻る。端末の見た目は変わらない。色は `hooks/look.ts`。`hooks/make-colors.*` は plugin-authoring スキルからのコピーなので手で直さない |
 | `progress-panel` | 試作。読み込まない | `/progress` でプロジェクトの `.claude/tmp/progress.md` を会話の横に表示する |
 
 ## 予定タスク
