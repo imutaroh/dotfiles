@@ -47,6 +47,44 @@ Claude Code の動作設定。主な項目は `permissions`（自動許可と拒
   - pstack（cursor/plugins、MIT）：スキルは `/pstack:名前` で呼ぶ。役割ごとのモデルは `.claude/rules/pstack-models.md`
 - `permissions.deny` の `Read` は、`.env` 系（`.env.example` 以外）、`~/.ssh`、`~/.aws`、`~/.config/gh/hosts.yml`、`~/.dbt/profiles.yml`、会社の `managed-settings.json` を読めなくする。確認は出さず、黙って止まる
 
+### Claude デスクトップの Code タブで効かない設定
+
+`settings.json` は端末と Code タブで共通に読まれ、`permissions`・`hooks`・`env` などはどちらでも効く（[Shared configuration](https://code.claude.com/docs/en/desktop#shared-configuration)）。下は例外だけ。対象は Mac で動かすローカルセッションで、2026-12-24 に公式ドキュメントで確認した。実機では試していない。
+
+#### 効かない・使えない（公式に明記）
+
+| 設定 | Code タブでの動き | 代わり | 根拠 |
+|---|---|---|---|
+| `viewMode: focus` | 使われない。表示は画面で選ぶ | セッション名の横の ⋯ →「Transcript view」か Ctrl+O | [desktop](https://code.claude.com/docs/en/desktop#claude-code-settings-that-behave-differently-in-the-code-tab) |
+| `awaySummaryEnabled` | 効果なし | なし | [desktop](https://code.claude.com/docs/en/desktop#claude-code-settings-that-behave-differently-in-the-code-tab) |
+| `showClearContextOnPlanAccept` | プラン承認時に「コンテキストを消す」選択肢が出ない | なし | [desktop](https://code.claude.com/docs/en/desktop#claude-code-settings-that-behave-differently-in-the-code-tab) |
+| `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` | 有効にしても Code Mode なしで始まる | 端末の `claude` | [desktop](https://code.claude.com/docs/en/desktop#what%E2%80%99s-not-available-in-desktop) |
+| `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | エージェントチームは使えない | dynamic workflows、ほかのセッションへの連絡 | [desktop](https://code.claude.com/docs/en/desktop#what%E2%80%99s-not-available-in-desktop) |
+
+#### 一部だけ効く・働き方が違う
+
+| 設定 | Code タブでの動き | 根拠 |
+|---|---|---|
+| `deniedMcpServers`（Google Drive、freee） | claude.ai のコネクタはアプリが直接渡す。公式が「止められる」とするのは管理設定の拒否リストで、個人の `settings.json` は挙がっていない。止まっていない可能性がある | [mcp](https://code.claude.com/docs/en/mcp#how-connectors-reach-claude-code) |
+| `cleanupPeriodDays: 365` | デスクトップで始めたか最後に続けた会話は、原則この日数で消えない。期限を付けるキーは `desktopSessionCleanupPeriodDays` | [settings-reference](https://code.claude.com/docs/en/settings-reference#cleanupperioddays) |
+| `CLAUDE_CODE_PLUGIN_DIRS`（`image-view-bytes`） | mod のフックは Code タブでも動くが、この mod は端末以外では描かない作りなので、サムネイルは出ない | [mods](https://code.claude.com/docs/en/plugins/mods/overview#where-mods-run)、[register.tsx](https://github.com/imutaroh/dotfiles/blob/main/.claude/mods/image-view-bytes/hooks/register.tsx) |
+| `hooks` のうち Herdr 用の 2 本（`hc-label-claude-session.sh`、`artifact-to-browser.sh`） | フックは走るが、Herdr の端末の外では何もせず終わる | [desktop](https://code.claude.com/docs/en/desktop#shared-configuration)、[artifact-to-browser.sh](https://github.com/imutaroh/dotfiles/blob/main/.claude/hooks/artifact-to-browser.sh) |
+| `agentPushNotifEnabled` | ローカルセッションでは Remote Control の接続中だけスマホに届く（端末でも同じ） | [settings-reference](https://code.claude.com/docs/en/settings-reference#agentpushnotifenabled) |
+
+#### 公式に Code タブでの記述が無い（実機で要確認）
+
+| 設定 | 見立て | 根拠（設定の説明） |
+|---|---|---|
+| `tui: fullscreen` | 端末の描画方式の設定なので、効かないはず | [settings-reference](https://code.claude.com/docs/en/settings-reference#tui) |
+| `theme` と `themes/` | 端末向けの配色として説明されている。効かない見込み | [terminal-config](https://code.claude.com/docs/en/terminal-config#match-the-color-theme) |
+| `statusLine` | 表示されるという記述が無い。使用量は入力欄の下などのリングで見る | [statusline](https://code.claude.com/docs/en/statusline)、[desktop](https://code.claude.com/docs/en/desktop#check-usage) |
+| `voice` | 対応先として書かれているのは端末と VS Code。Code タブには別機能の音声通話「Talk to Claude」がある | [voice-dictation](https://code.claude.com/docs/en/voice-dictation)、[desktop](https://code.claude.com/docs/en/desktop#talk-to-claude-in-a-voice-call) |
+| `showThinkingSummaries` | 不明。思考の表示は「Transcript view」の Thinking で選ぶ | [settings-reference](https://code.claude.com/docs/en/settings-reference#showthinkingsummaries)、[desktop](https://code.claude.com/docs/en/desktop#switch-view-modes) |
+| `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` | 端末の画像表示用なので、効かないはず | [env-vars](https://code.claude.com/docs/en/env-vars#variables) |
+| `CLAUDE_CODE_ARTIFACT_AUTO_OPEN: 0` | 不明 | [artifacts](https://code.claude.com/docs/en/artifacts#create-an-artifact) |
+| `BROWSER: web` | チャット内のリンクの開き先は、アプリの「Open links in built-in browser」で決まる。`BROWSER` を見るという記述は無い | [desktop](https://code.claude.com/docs/en/desktop#browse-external-sites) |
+| `skipWorkflowUsageWarning` | 公式ドキュメントにこのキー自体の説明が見つからない | [settings-reference](https://code.claude.com/docs/en/settings-reference) |
+
 ## hooks/
 
 `setup.sh` が `~/.claude/hooks/` へ 1 ファイルずつリンクする。フックの登録は `settings.json` の `hooks` に書く。
