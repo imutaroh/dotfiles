@@ -150,6 +150,7 @@ Claude Code のプラグインとして書いたもの。`setup.sh` では配置
 | 名前 | 使い方 | 説明 |
 |------|--------|------|
 | `image-view-bytes` | 常用。`settings.json` の `env` にある `CLAUDE_CODE_PLUGIN_DIRS` で読み込む | 貼った画像のサムネイルを入力欄の上に出す。[claude-image-view](https://github.com/jarrodwatts/claude-image-view) を改変し、ファイルのパスではなく画像の中身を端末へ送る。Herdr デスクトップ版のように画像ファイルを読まない端末でも映る |
+| `herdr-desk` | 使うときは `CLAUDE_CODE_PLUGIN_DIRS` に `:` 区切りでパスを足す（次に開くセッションから効く） | デスクトップアプリの Code タブに、Herdr の mod `overview` と `redpen` にあたるペインを足す。入力欄の上の `Overview` / `Redpen` ボタンか `/overview`・`/redpen` で開く。Overview はこの Mac の全セッション（Herdr の端末も含む）と使用量の見込み、Redpen は返答の段落ごとのコメントを 1 通で送る。端末のセッションでは何も出さない。セッションの状態は `~/.claude/sessions/` とアプリの記録（`claude-code-sessions/`）から読む。どちらも内部の形式なので、更新で読めなくなることがある |
 | `progress-panel` | 試作。読み込まない | `/progress` でプロジェクトの `.claude/tmp/progress.md` を会話の横に表示する |
 
 ## 予定タスク

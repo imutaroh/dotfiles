@@ -1,0 +1,4 @@
+{
+  "description": "A row above the prompt opens the Overview and Redpen panes; desktop app sessions only",
+  "modules": ["./register.tsx"]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "herdr-desk",
+  "version": "0.1.0",
+  "description": "Two Herdr panels for the Code tab of the Claude desktop app: Overview (every Claude session on this Mac, whose turn it is, usage pace) and Redpen (comment on parts of a reply, send them together).",
+  "author": {
+    "name": "imutaroh",
+    "url": "https://github.com/imutaroh"
+  },
+  "types": "./types/index.d.ts"
+}
