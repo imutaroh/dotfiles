@@ -114,6 +114,30 @@ describe('register', () => {
     await ui.unmount()
   })
 
+  test('the row above the prompt counts and opens both panes, on the desktop only', async ($, on) => {
+    const seen = world(on)
+    const band = {
+      plugin: 'herdr-desk',
+      component: 'AbovePrompt',
+      requestId: 'above-prompt',
+      props: { bodyColumns: 100, hasSurvey: false, isCollapsed: false, isFocused: false, isWorking: false, scroll: { offset: 0, bodyRows: 4 }, view: {} },
+    } as const
+
+    await $.session.start(start)
+    const ui = await $.ui.mount({ ...band, surface: 'desktop' } as never)
+
+    expect(await ui.find({ type: 'Text', text: /1 your turn/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /1 working/ })).toBeDefined()
+    await ui.press({ key: 'overview' })
+    await ui.press({ key: 'redpen' })
+    expect(seen.opened).toEqual(['overview', 'redpen'])
+    await ui.unmount()
+
+    const terminal = await $.ui.mount({ ...band, surface: 'terminal' } as never)
+    expect(await terminal.find({ key: 'overview' })).toBeUndefined()
+    await terminal.unmount()
+  })
+
   test('Redpen sends what was kept and what is still being typed, then forgets it', async ($, on) => {
     const seen = world(on)
 

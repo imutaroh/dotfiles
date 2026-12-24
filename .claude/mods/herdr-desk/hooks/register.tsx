@@ -175,17 +175,17 @@ async function open($: EngineInterface, row: Row): Promise<void> {
   }
 }
 
-async function show($: EngineInterface, id: typeof OVERVIEW | typeof REDPEN): Promise<void> {
+/** 開いて、結果を 1 文で返す。 */
+async function show($: EngineInterface, id: typeof OVERVIEW | typeof REDPEN): Promise<string> {
   if (id === REDPEN) {
     // 打ちかけのまま閉じた文も、開き直したときに出す
     await commit($)
   }
 
-  const opened = await $.ui.open({ id, title: id === OVERVIEW ? 'Overview' : 'Redpen' })
+  const title = id === OVERVIEW ? 'Overview' : 'Redpen'
+  const opened = await $.ui.open({ id, title })
 
-  if (!opened.isPlaced) {
-    $.ui.log(`${id} was not shown: ${opened.reason}`)
-  }
+  return opened.isPlaced ? `${title} opened.` : `${title} was not shown: ${opened.reason}`
 }
 
 /**
@@ -210,17 +210,9 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('command.run', { command: OVERVIEW }, async $ => {
-    await show($, OVERVIEW)
+  on('command.run', { command: OVERVIEW }, async $ => ({ text: await show($, OVERVIEW) }))
 
-    return { text: 'Overview opened.' }
-  })
-
-  on('command.run', { command: REDPEN }, async $ => {
-    await show($, REDPEN)
-
-    return { text: 'Redpen opened.' }
-  })
+  on('command.run', { command: REDPEN }, async $ => ({ text: await show($, REDPEN) }))
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
