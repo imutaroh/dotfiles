@@ -31,7 +31,7 @@ git clone https://github.com/imutaroh/dotfiles.git ~/dotfiles
 ~/dotfiles/setup-claude-account.sh   # Claude Code にログインしてから
 ```
 
-Claude のアカウントを切り替えたときも `setup-claude-account.sh` を走らせ、[.claude/account-setup.md](.claude/account-setup.md) の手作業（OAuth とコネクタ）を進める。
+Claude のアカウントを切り替えたときも `setup-claude-account.sh` を走らせ、[.claude/account-setup.md](.claude/account-setup.md) の手作業（OAuth・コネクタ・デスクトップアプリ）を進める。
 
 ### macOS 本体の設定だけを入れる
 
