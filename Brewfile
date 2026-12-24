@@ -31,6 +31,7 @@ brew "laishulu/homebrew/macism"   # IME 切り替え（Neovim で Normal モー�
 brew "ffmpeg"                 # 動画・音声の変換（GIF 生成などで使用）
 brew "yt-dlp"                 # Web動画の取得（bin/vid2text で使用）
 brew "poppler"                # PDF の変換・抽出（pdftoppm / pdftotext）
+brew "epubcheck"              # EPUB の規格検査（pdf-to-epub スキル。openjdk も入る）
 
 # === GUI アプリ ===
 # RunCat は App Store から手動インストール: https://apps.apple.com/jp/app/runcat/id1429033973
