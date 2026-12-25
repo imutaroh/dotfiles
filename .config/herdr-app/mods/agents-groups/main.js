@@ -8,6 +8,7 @@
 // keys.json "agents-groups.next" / ".prev" move to the next or previous pane in the tree's order.
 // Cmd+H from the leftmost pane puts the keyboard here ("focusable" in mod.json), like Neovim's file
 // tree: j / k pick a row, Enter folds a group or a tab, or goes to a pane. Cmd+L goes back.
+// Showing the sidebar with Cmd+E does too (status-keys' toggleSidebar).
 //
 // The groups belong to the tab-groups mod and live in its shared state; nothing is stored here.
 //   Header click      folds the group, the same as its chip in the tab bar; tab-groups' sync does the settling
@@ -195,7 +196,11 @@ export default class Agents extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "focus") this.takeKeys(cx);
+        if (c === "focus") {
+          // Just shown (Cmd+E), the tree has no rows until it's drawn: wait for them, up to 2 s.
+          for (let i = 0; i < 40 && !this.nav.length; i++) await cx.sleep(50);
+          this.takeKeys(cx);
+        }
         else if (c === "next") this.step(1);
         else if (c === "prev") this.step(-1);
         else if (c === "fold-tabs") this.foldAll();

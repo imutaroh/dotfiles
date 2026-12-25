@@ -161,6 +161,25 @@ async function equalize() {
   }
 }
 
+// Cmd+E / Cmd+B: サイドバーを出してキーボードをツリー（agents-groups）へ移す。出ていればしまって、キーボードをペインへ戻す。
+// agents-groups は隠れている間は命令を受け取れないので、いつも動いているこの mod が受ける
+function toggleSidebar(cx) {
+  const hidden = () => Boolean(find(layout(), "sidebar")?.hidden);
+  if (!hidden()) {
+    const pane = focused()?.pane;
+    run("layout.hide", { id: "sidebar" });
+    if (pane) run("pane.focus", { pane });
+    return;
+  }
+  run("layout.show", { id: "sidebar" });
+  cx.spawn(async (cx) => {
+    // run() は命令を積むだけなので、出たのを確かめ、描かれるのを待ってから移す
+    for (let i = 0; i < 20 && hidden(); i++) await cx.sleep(50);
+    await cx.sleep(100);
+    if (!hidden()) run("agents-groups.focus");
+  });
+}
+
 export default class WorkspaceStatus extends View {
   init(_props, cx) {
     cx.spawn(async (cx) => {
@@ -170,6 +189,7 @@ export default class WorkspaceStatus extends View {
         // Cmd+Shift+B: 今見ているタブのアプリ内ブラウザのペインを出す／閉じる（herdr-browser が無ければ何も起きない）
         else if (c === "browser") exec(`${home()}/.local/bin/herdr-browser`, ["toggle"], { timeout: 5000 }).catch(() => null);
         else if (c === "equalize") equalize();
+        else if (c === "sidebar") toggleSidebar(cx);
         cx.notify();
       }
     });
