@@ -133,7 +133,7 @@ function icon(p, size, color) {
 export default class Agents extends View {
   init(_props, cx) {
     this.folded = new Set();
-    // Tabs shown as one row (their panes put away), kept across restarts. Click a tab's chevron, Cmd+E for the tab you're on, Cmd+Shift+E for all.
+    // Tabs shown as one row (their panes put away), kept across restarts. Click a tab's chevron, Cmd+Shift+E for the tab you're on, Cmd+Alt+Shift+E for all.
     this.tabFold = new Set(JSON.parse(localStorage.getItem("tabFold") ?? "[]"));
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
@@ -155,7 +155,7 @@ export default class Agents extends View {
     localStorage.setItem("tabFold", JSON.stringify([...this.tabFold]));
   }
 
-  // Folds or unfolds the tab you're on (Cmd+E).
+  // Folds or unfolds the tab you're on (Cmd+Shift+E).
   foldShown() {
     const tab = spaces().find((s) => s.active)?.tabs.find((x) => x.active);
     if (!tab) return;
