@@ -4,7 +4,7 @@ macOS の開発環境の設定一式。Claude Code と Codex を中心に、Herd
 
 ## 見どころ
 
-- **Herdr の自作 mod**: Claude の返答に赤を入れて送り返す `redpen` など 7 本（[一覧](.config/README.md#herdr-デスクトップアプリ)）
+- **Herdr の自作 mod**: Claude の返答に赤を入れて送り返す `redpen` など 10 本（[一覧](.config/README.md#herdr-デスクトップアプリ)）
 - **Claude Code と Codex の同等化**: 指示書・権限・フック・スキルを揃え、1 コマンドで点検できる（[.codex](.codex/README.md)）
 - **自作 Neovim プラグイン**: [diffbase.nvim](https://github.com/imutaroh/diffbase.nvim)（編集画面を PR 差分にする）と [nudge.nvim](https://github.com/imutaroh/nudge.nvim)（コードへのコメントを AI エージェントに送る）
 
@@ -63,4 +63,4 @@ zsh・git・Ghostty・Starship・Neovim の設定と、それが使うアプリ�
 | 場所 | 由来 | ライセンス |
 |------|------|------------|
 | `.claude/mods/image-view-bytes/` | [claude-image-view](https://github.com/jarrodwatts/claude-image-view)。改変あり | [MIT](LICENSES/claude-image-view-MIT.txt) |
-| `.config/herdr-app/mods/changes-gh/`、`files-img/`、`status-keys/`、`tab-groups/`、`agents-groups/`、`pane-progress/`、`new-menu-tabs/`、`.config/herdr-app/layouts/mine.json` | [Herdr](https://herdr.dev) 付属の mod とレイアウトを複製して改変 | [Apache-2.0](LICENSES/Herdr-Apache-2.0.txt) |
+| `.config/herdr-app/mods/status-keys/`、`tab-groups/`、`agents-groups/`、`pane-progress/`、`new-menu-tabs/`、`.config/herdr-app/layouts/mine.json` | [Herdr](https://herdr.dev) 付属の mod とレイアウトを複製して改変 | [Apache-2.0](LICENSES/Herdr-Apache-2.0.txt) |

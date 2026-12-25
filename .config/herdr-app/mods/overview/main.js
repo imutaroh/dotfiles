@@ -8,7 +8,7 @@
 // Enter でそのタブへ行く。q か Esc で閉じる。
 //
 // カードの要約は Stop フック（.claude/hooks/session-summary.sh）が ~/.claude/state/session-summary/<セッション ID>.json に置いたもの。
-// 経路は progress-panel と同じ: 端末の foreground.pid → ~/.claude/sessions/<pid>.json → 要約。
+// 経路: 端末の foreground.pid → ~/.claude/sessions/<pid>.json → 要約。
 // 全体とグループの要約は、カードの要約をまとめて digest.sh（同じフォルダ）が Haiku に作らせ、~/.claude/state/overview-digest.json に置いたもの。
 // 作り直すのは、この画面を開いていて、前に作ったときから要約かグループ分けが変わっていたときだけ（10 秒ほどかかる）。
 // グループと色は tab-groups が shared("tab-groups") に置いたもの（色の 6 色は tab-groups・agents-groups と同じ値にする）。

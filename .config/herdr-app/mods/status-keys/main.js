@@ -4,11 +4,7 @@ import { spaces, agents, panes, focused, theme, run, window, layout, nextCommand
 
 // Herdr 付属の workspace-status を複製して改変したもの（Apache-2.0。LICENSES/Herdr-Apache-2.0.txt を参照）。
 // 表示は元のまま、キーの受け口を足しただけ。
-// keys.json の "status-keys.cycle"（閉→Files→Changes→Issues→閉）と、
-// "status-keys.files" / ".changes" / ".issues" で右パネルを操作する。"status-keys.equalize" は今のタブのペインを等分する。
-// 動きはタブバー右端のボタンと同じ（表示中なら閉じる、それ以外なら切り替えて開く）。
-// issues は fork の imutaroh/herdr-github-panels の mod（無ければ cycle は layout.select が空振りする）。
-const PANELS = ["files", "changes", "issues"];
+// keys.json の "status-keys.equalize" は今のタブのペインを等分する。右パネル（Files・Changes・Issues）は 2026-12-25 に外した。
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -17,25 +13,6 @@ function find(node, id) {
     if (found) return found;
   }
   return null;
-}
-
-function togglePanel(id) {
-  const root = layout();
-  const panel = find(root, "panel"), body = find(root, "panel-body");
-  if (!panel) return;
-  if (!panel.hidden && body?.active === id) run("layout.hide", { id: "panel" });
-  else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
-}
-
-// 閉じている → Files → Changes → 閉じる、の順に1段進める
-function cyclePanel() {
-  const root = layout();
-  const panel = find(root, "panel"), body = find(root, "panel-body");
-  if (!panel) return;
-  const now = panel.hidden ? null : body?.active ?? null;
-  const next = now === null ? PANELS[0] : PANELS[PANELS.indexOf(now) + 1];
-  if (!next) run("layout.hide", { id: "panel" });
-  else { run("layout.select", { stack: "panel-body", child: next }); run("layout.show", { id: "panel" }); }
 }
 
 // 待っているエージェントへ順に飛ぶ。入力待ち（blocked）を先、見ていない間に終わったもの（done）を後にし、
@@ -189,12 +166,10 @@ export default class WorkspaceStatus extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "cycle") cyclePanel();
-        else if (c === "unread") nextWaiting();
+        if (c === "unread") nextWaiting();
         // Cmd+Shift+B: 今見ているタブのアプリ内ブラウザのペインを出す／閉じる（herdr-browser が無ければ何も起きない）
         else if (c === "browser") exec(`${home()}/.local/bin/herdr-browser`, ["toggle"], { timeout: 5000 }).catch(() => null);
         else if (c === "equalize") equalize();
-        else if (PANELS.includes(c)) togglePanel(c);
         cx.notify();
       }
     });

@@ -1,7 +1,7 @@
 // ペインの見出し。Claude Code のペインでは、そのセッションのタスクの流れを 1 行で出す。
 //   2/4 ▬▬── ◼ 今の作業  ◻ 次の作業  ◻ その次  +2
 // タスクが無い回は、Claude Code が報告した今の動作を出す。
-// 見出しの行に描くので、端末の文章には被らず、ペインごとに付いて回る。全件の一覧はサイドバーの progress-panel が出す。
+// 見出しの行に描くので、端末の文章には被らず、ペインごとに付いて回る。全タブの要約は overview（Cmd+Shift+O）が出す。
 // 名前の欄には、プログラム名の代わりにエージェントのセッションのタイトルを出す。
 //
 // Changed from the `pane` mod shipped with Herdr (https://github.com/herdrdev/herdr-app, Apache-2.0):

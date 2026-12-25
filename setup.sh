@@ -133,24 +133,20 @@ link "$DOTFILES_DIR/.config/ghostty/config" ~/.config/ghostty/config
 mkdir -p ~/.config/herdr-app
 link "$DOTFILES_DIR/.config/herdr-app/keys.json" ~/.config/herdr-app/keys.json
 link "$DOTFILES_DIR/.config/herdr-app/settings.json" ~/.config/herdr-app/settings.json
-# 個人レイアウト mine（main の複製。下のステータスバーを status-keys に差し替え）と、
-# 右パネル（Files / Changes）を Cmd+Shift+E / Cmd+Shift+G で開閉する mod status-keys。
-# changes-gh は付属 changes の複製（差分を GitHub 配色にし、長い行を折り返す）。mine の Changes ブロックが参照する。
-# files-img は付属 files の複製（画像ファイルを画像として表示する）。mine の Files ブロックが参照する。
+# 個人レイアウト mine（main の複製）と、キーの受け口の mod status-keys（ペインの等分・ブラウザ・待ちへ飛ぶ。表示は高さ 0）。
 # redpen は Claude の最新の返答にコメントして送り返す mod（Cmd+U）。会話ログの場所は
 # SessionStart フック（.claude/scripts/hc-label-claude-session.sh）が端末のラベルに入れる。
 # tab-autoname は Claude Code が端末タイトルに書く要約をタブ名に写す mod。mine の 0px ブロックで動く。
 # tab-groups は付属 tabs の複製（タブをグループにまとめて畳む）。mine のタブバーが参照する。
 # agents-groups は付属 agents の複製（一覧を tab-groups のグループで区切る）。mine のサイドバーが参照する。
-# usage-panel はサイドバーに Claude の使用量（5 時間と週の枠）を出す。値は .claude/statusline.sh が書き出す。
-# chrome-clock は付属 workspace-chrome の複製（サイドバーのいちばん上の行。名前の横にいまの時刻を秒まで出す）。mine のサイドバーが参照する。
+# usage-panel はサイドバーのいちばん下に Claude の使用量（5 時間と週の枠）を出す。値は .claude/statusline.sh が書き出す。
 # overview は全タブの要約をタブグループ別に一覧で出すポップアップ（Cmd+Shift+O）。全体の要約は同じフォルダの digest.sh が作る。
 # new-menu-tabs は付属 new-menu の複製（タブバーの + のメニュー。New space と worktree の行を外した）。tab-groups が開く。
 # toast-quiet は付属 toast の複製（エージェントの完了・入力待ちの通知を Herdr の中に出さない）。mine の toast が参照する。
 # mod は main.js と mod.json だけをリンクする（同フォルダの *.d.ts・jsconfig.json はアプリが生成）
 mkdir -p ~/.config/herdr-app/layouts
 link "$DOTFILES_DIR/.config/herdr-app/layouts/mine.json" ~/.config/herdr-app/layouts/mine.json
-for mod in status-keys changes-gh files-img redpen tab-autoname tab-groups agents-groups pane-progress progress-panel overview usage-panel chrome-clock toast-quiet new-menu-tabs; do
+for mod in status-keys redpen tab-autoname tab-groups agents-groups pane-progress overview usage-panel toast-quiet new-menu-tabs; do
   mkdir -p ~/.config/herdr-app/mods/$mod
   link "$DOTFILES_DIR/.config/herdr-app/mods/$mod/main.js" ~/.config/herdr-app/mods/$mod/main.js
   link "$DOTFILES_DIR/.config/herdr-app/mods/$mod/mod.json" ~/.config/herdr-app/mods/$mod/mod.json
@@ -161,12 +157,6 @@ link "$DOTFILES_DIR/.config/herdr-app/mods/overview/digest.sh" ~/.config/herdr-a
 link "$DOTFILES_DIR/.config/herdr-app/mods/agents-groups/crown.svg" ~/.config/herdr-app/mods/agents-groups/crown.svg
 link "$DOTFILES_DIR/.config/herdr-app/mods/agents-groups/globe.svg" ~/.config/herdr-app/mods/agents-groups/globe.svg
 link "$DOTFILES_DIR/.config/herdr-app/mods/agents-groups/tab.svg" ~/.config/herdr-app/mods/agents-groups/tab.svg
-# issues（右パネルの Issues）は fork imutaroh/herdr-github-panels の mod。
-# 実体は fork の checkout なので、あるときだけ mod フォルダごとリンクする（ファイルが 4 本あり、1 本ずつは張らない）
-GITHUB_PANELS="$HOME/repos/imutaroh/herdr-github-panels"
-if [ -d "$GITHUB_PANELS/mods/issues" ]; then
-  link "$GITHUB_PANELS/mods/issues" ~/.config/herdr-app/mods/issues
-fi
 # better-alerts（エージェントの done / blocked を macOS の通知で出す）は fork imutaroh/herdr-mods の mod。
 # 実体は fork の checkout（mine ブランチ）なので、あるときだけ mod フォルダごとリンクする。
 # 通知を Herdr のアイコンで出す小さなアプリ（bin/HerdrAlerts.app）は追跡していないので、無ければその場でビルドする
@@ -176,12 +166,6 @@ if [ -d "$BETTER_ALERTS/mods/better-alerts" ]; then
   if [ ! -d "$BETTER_ALERTS/mods/better-alerts/bin/HerdrAlerts.app" ] && command -v swiftc >/dev/null 2>&1; then
     "$BETTER_ALERTS/helper/build.sh" "$BETTER_ALERTS/mods/better-alerts/bin"
   fi
-fi
-# better-changes（右パネルの Changes。中央のタブに差分を出し、左右に並べられる）と better-icons（そのファイルアイコン）も同じ fork の mod。
-# リンクではアイコンが読まれないので、fork の sync.sh でコピーする。fork を更新したら setup.sh をもう一度走らせる
-if [ -d "$HOME/repos/imutaroh/herdr-mods/better-changes/mods/better-changes" ]; then
-  sh "$HOME/repos/imutaroh/herdr-mods/better-icons/sync.sh"
-  sh "$HOME/repos/imutaroh/herdr-mods/better-changes/sync.sh"
 fi
 # auto-title（タブ名を自動で付ける常駐プログラムの入れ口。Cmd+Alt+T）は kryptamine/herdr-auto-title（MIT）の mod。
 # checkout があるときだけフォルダごとリンクする。常駐プログラム本体は、ポップアップの Install を押すと入る

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Stop フック: 会話の要約（依頼・いま・次の 3 行）を Haiku に作らせ、~/.claude/state/session-summary/<セッション ID>.json に置く。
-# Herdr のサイドバー（mod progress-panel）がこのファイルを読んで出す。
+# Herdr の mod overview（Cmd+Shift+O）がこのファイルを読んで出す。
 # settings.json には async: true で登録する（要約に数秒かかるので、返答の終わりを待たせない）。
 # 標準出力には何も出さない。失敗しても Claude Code を止めない（常に exit 0）。
 

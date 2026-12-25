@@ -29,9 +29,9 @@
 | ファイル | 説明 |
 |----------|------|
 | `keys.json` / `settings.json` | キー割り当てと設定 |
-| `layouts/mine.json` | 付属レイアウト `main` の複製。自作 mod を組み込む。見た目はすりガラス風（背景のグラデーションの上に、半透明で角の丸いカードとしてサイドバー・タブバー・ペイン・パネルを置く。端末の背景は透明）。上のタブバー（`tab-groups`）と下のステータスバー（`status-keys`）は高さ 0 にして見せない（タブの片付けとキーの受け口だけ動かす）。サイドバーは幅 248px で、Agents（`agents-groups`）だけを置く。スペースは 1 つだけ使う前提で、スペースを出す表示・作るボタン・キーは置かない（タブバーの + は `new-menu-tabs`。スペースが無いときは Cmd+T の新しいタブが作る）。Herdr 0.1.18 で確認 |
+| `layouts/mine.json` | 付属レイアウト `main` の複製。自作 mod を組み込む。見た目はすりガラス風（背景のグラデーションの上に、半透明で角の丸いカードとしてサイドバーとペインを置く。端末の背景は透明）。上のタブバー（`tab-groups`）と下のステータスバー（`status-keys`）は高さ 0 にして見せない（タブの片付けとキーの受け口だけ動かす）。サイドバーは幅 248px で、Agents（`agents-groups`）と、いちばん下に Claude の使用量（`usage-panel`）を置く。右パネル（Files・Changes・Issues）は置かない（2026-12-25 に外した）。スペースは 1 つだけ使う前提で、スペースを出す表示・作るボタン・キーは置かない（タブバーの + は `new-menu-tabs`。スペースが無いときは Cmd+T の新しいタブが作る）。Herdr 0.1.18 で確認 |
 
-**`setup.sh` のあと、Cmd+Shift+L でレイアウトを `mine` に切り替える。** 既定の `main` のままだと、`status-keys`、`changes-gh`、`files-img`、`tab-groups`、`agents-groups`、`pane-progress`、`progress-panel`、`chrome-clock`、`toast-quiet` は動かない。
+**`setup.sh` のあと、Cmd+Shift+L でレイアウトを `mine` に切り替える。** 既定の `main` のままだと、`status-keys`、`tab-groups`、`agents-groups`、`pane-progress`、`usage-panel`、`toast-quiet` は動かない。
 
 `tab-autoname` は `mine` なら自動で動く。`main` でも動かすには、`main` を表示した状態で次を 1 回だけ実行する（もう一度実行すると止まる）。記録先の `windows.json` は追跡しないので、Mac ごとに必要になる。
 
@@ -48,13 +48,9 @@ herdr-app do mod.open '{"name":"tab-autoname"}'
 | `tab-groups` | 付属 `tabs` の複製。Chrome のタブグループのようにタブをまとめて畳む。チップのクリックで畳み、右クリックで名前と色を変える。Cmd+O で表示中のタブを移す。畳むと `Cmd+数字` と `tab.next` から外れる。タブは固定幅で、名前の下の線がペインの数だけ区切られ、各ペインの状態の色になる |
 | `agents-groups` | 付属 `agents` の複製。サイドバーをツリーで出す。いちばん上はタブバーの最初のタブ（master。全タブの親）で、王冠のアイコン（`crown.svg`）を付ける（master のペインは並べない）。その下にタブグループ → タブ → ペインの順に線でつないで並べる。ペインの行は、エージェントならセッション名、ブラウザは地球のアイコン（`globe.svg`）、ほかは中のプログラム（Neovim、zsh · フォルダ名）。Cmd+] / [ はこのツリーの順に全部のペインを移る（`agents-groups.next` / `.prev`）。グループの行のクリックはタブバーのチップと同じく畳む。行の右クリックで別のグループへ移す |
 | `pane-progress` | 付属 `pane` の複製。ペインの見出しに、エージェントのセッションのタイトルと、Claude Code のタスクの流れ（完了数、今の作業、残りの作業）を 1 行で出す。タスクが無いときは今の動作を出す |
-| `progress-panel` | 今は `mine` に置いていない（2026-12-24 にサイドバーを Agents だけにした）。置けば、サイドバーに、フォーカス中のペインの Claude Code セッションの要約（依頼・いま・次の 3 行）と、最後に送った文を出す。要約は Stop フック（`.claude/hooks/session-summary.sh`）が返答の終わるたびに Haiku に作らせる（数秒遅れる）。タスクがあればその下に並べる |
 | `overview` | Cmd+Shift+O で、全タブの Claude Code セッションの要約をタブグループ別に見るポップアップ。左の列に全体の要約（何が進んでいるか）とグループの一覧（名前・件数・そのグループの要約 1 行）、右の列に左で選んでいるグループのセッションを出す。要約のあるセッションはカード（Next・Now・Ask）、まだ無いセッションは 1 行。Next が自分の番のセッションに印を付け、件数を見出しに出す。`h` `l` でグループを、`j` `k` でセッションを移り、Enter でそのタブへ行く。カードの要約は `progress-panel` と同じ Stop フックのもの。全体とグループの要約は、画面を開いたときにカードの要約が前回から変わっていれば `digest.sh` が Haiku に作らせる（10 秒ほど。`~/.claude/state/overview-digest.json` に置く）。`claude` と `jq` が要る |
-| `usage-panel` | 今は `mine` に置いていない（2026-12-24 にサイドバーを Agents だけにした）。置けば、サイドバーの下に、Claude の使用量を 5 時間の枠と週の枠で出す。使った割合の棒、リセットまでの残り時間、このペースでリセットを迎えたときの割合の見込み。リセット前に上限へ届くペースなら「あと何時間で上限」を赤で出す。値は `.claude/statusline.sh` が `~/.claude/state/usage.json` に書き出したもの |
-| `chrome-clock` | 今は `mine` に置いていない（2026-12-24 にサイドバーを Agents だけにした）。付属 `workspace-chrome` の複製（いちばん上の行だけ。付属の下の行（Settings と Add machine）は `mine` では外した。Settings は Cmd+, で開く）。サイドバーのロゴと名前の横に、いまの時刻を秒まで出す（24 時間表記）。秒の境目に合わせて 1 秒ごとに描き直す。幅が足りないときは時刻の右側が切れる |
-| `status-keys` | 付属 `workspace-status` の複製。右パネルの Files / Changes / Issues を Cmd+Shift+E / G / I で開閉する。パネルはターミナルの右に並べて出す（幅は mine.json の weight で、main 3 対 panel 2） |
-| `changes-gh` | 付属 `changes` の複製。差分を GitHub の配色にして長い行を折り返す。2026-12-08 から `mine` は下の `better-changes` を使うので、今は読み込まれない |
-| `files-img` | 付属 `files` の複製。画像ファイルを画像として表示する |
+| `usage-panel` | サイドバーのいちばん下に、Claude の使用量を 5 時間の枠と週の枠で出す。使った割合の棒、リセットまでの残り時間、このペースでリセットを迎えたときの割合の見込み。値は `.claude/statusline.sh` が `~/.claude/state/usage.json` に書き出したもの |
+| `status-keys` | 付属 `workspace-status` の複製。高さ 0 で置き、キーの受け口だけ動かす（Cmd+Alt+E でペインの等分、Cmd+Shift+B でブラウザ、Cmd+Shift+J で待っているエージェントへ）。右パネル（Files・Changes・Issues）は 2026-12-25 に外した |
 | `new-menu-tabs` | 付属 `new-menu` の複製。タブバーの + で開くメニューから New space・New worktree・Open worktree の行を外し、新しいタブ（ターミナルかエージェント）だけを作る。スペースを作らせないため |
 | `toast-quiet` | 付属 `toast` の複製。エージェントの完了・入力待ちの通知は Herdr の中に出さない（better-alerts の macOS の通知と二重になり、アプリ内ブラウザも隠れるため）。エラーなどほかの通知は付属と同じに出す |
 
@@ -62,7 +58,6 @@ herdr-app do mod.open '{"name":"tab-autoname"}'
 
 | mod | 出どころ | 説明 |
 |-----|----------|------|
-| `better-changes`、`better-icons` | fork `imutaroh/herdr-mods`（上流は munza/herdr-mods、Apache-2.0） | 右パネルの Changes。変更ファイルを選ぶと中央のタブに差分が出て、⋮ のメニューで左右に並べられる。stage とコミットもできる（push はしない）。`better-icons` はファイルの種類ごとのアイコン。リンクではアイコンが出ないのでコピーで入れる |
 | `auto-title` | `~/repos/others/herdr-auto-title`（kryptamine/herdr-auto-title、MIT） | Cmd+Alt+T。タブ名を自動で付ける常駐プログラム（LLM を使わない）を入れるポップアップ。外すときは `~/Library/Application Support/herdr-auto-title/bin/herdr-auto-title desktop uninstall` |
 | `shortcuts` | `~/repos/others/tanu-dotfiles`（tanuuuuuuu/dotfiles、ライセンス無し） | Cmd+/。キー割り当てを日本語の説明つきで一覧にし、文字で絞り込む。キーは keys.json から読む。説明は checkout の `sheet.js` に書く（書き忘れた動作は一覧の最後に「説明なし」で出る） |
 
