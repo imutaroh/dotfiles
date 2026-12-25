@@ -534,8 +534,8 @@ export default class Agents extends View {
           return [tabRow(tab, [pass, tl ? "└" : "├"], { solo, browsers: ps.filter(isBrowser) }), ...(here ? paneRows(here, [pass, tl ? "" : "│", "└"]) : [])];
         }
         // A Claude that has just started has no session name yet: it gets no row until it has one
-        // (its tab is still listed, since Cmd+N counts it). The pane you're on always shows.
-        const named = ps.filter((p) => { const x = agentOf.get(p.pane); return !x || sessionTitle(x) || p.pane === focusedPane; });
+        // (its tab is still listed, since Cmd+N counts it).
+        const named = ps.filter((p) => { const x = agentOf.get(p.pane); return !x || sessionTitle(x); });
         ps.filter((p) => !named.includes(p)).forEach((p) => order.push(p.pane));
         return [tabRow(tab, [pass, tl ? "└" : "├"]), ...named.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === named.length - 1 ? "└" : "├"]))];
       })];
