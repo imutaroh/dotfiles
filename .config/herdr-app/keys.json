@@ -10,6 +10,7 @@
     "cmd-shift-]": "tab.next",
     "cmd-shift-[": "tab.prev",
     "cmd-]": "agents-groups.next",
+    "cmd-shift-e": "agents-groups.fold-tabs",
     "cmd-[": "agents-groups.prev",
     "cmd-shift-l": "layout.switch:mine",
     "cmd-p": "mod.open:picker-groups",

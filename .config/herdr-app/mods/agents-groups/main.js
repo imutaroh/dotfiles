@@ -133,6 +133,8 @@ function icon(p, size, color) {
 export default class Agents extends View {
   init(_props, cx) {
     this.folded = new Set();
+    // Tabs shown as one row (their panes put away), kept across restarts. Click a tab's chevron, or Cmd+Shift+E for all.
+    this.tabFold = new Set(JSON.parse(localStorage.getItem("tabFold") ?? "[]"));
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
     cx.timer.every(30000, (cx) => cx.notify());
@@ -142,9 +144,22 @@ export default class Agents extends View {
         const c = await nextCommand();
         if (c === "next") this.step(1);
         else if (c === "prev") this.step(-1);
+        else if (c === "fold-tabs") this.foldAll();
         cx.notify();
       }
     });
+  }
+
+  saveTabFold() {
+    localStorage.setItem("tabFold", JSON.stringify([...this.tabFold]));
+  }
+
+  // Folds every tab to one row; if they all already are, unfolds them all.
+  foldAll() {
+    const ids = spaces().flatMap((s) => s.tabs).map((x) => x.id);
+    if (ids.every((id) => this.tabFold.has(id))) this.tabFold.clear();
+    else ids.forEach((id) => this.tabFold.add(id));
+    this.saveTabFold();
   }
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
@@ -369,7 +384,7 @@ export default class Agents extends View {
     const numbers = new Map(tabs.filter((x) => !x.settled).slice(0, 9).map((x, i) => [x.id, i + 1]));
     // Left of the tab's icon, in a fixed width so the names stay lined up when a tab has no number.
     const keyHint = (tab) => div().w(9).mr(-3).flex_none().text_right().text_size(11).font_semibold().text_color(tab.active ? t.accent : t.dim).child(numbers.has(tab.id) ? String(numbers.get(tab.id)) : "");
-    // extra: solo (the tab's one agent, shown on the tab's own row) and browsers (its browser panes, a globe on the row).
+    // extra (folded tabs only): solo (the tab's most urgent agent, its time and state on the tab's row) and browsers (a globe each).
     const tabRow = (tab, lead, extra = {}) => {
       const top = topOf([tab.id]);
       const solo = extra.solo;
@@ -403,7 +418,16 @@ export default class Agents extends View {
           .child(svg("mods/agents-groups/globe.svg").size(13).text_color(BROWSER_COLOR))))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
         .when(Boolean(solo), (el) => el.child(this.status(t, solo.a)))
-        .when(!solo && Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })));
+        .when(!solo && Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })))
+        .child(div().id(`tf-${tab.id}`).flex_none().p(2).rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            this.tabFold.has(tab.id) ? this.tabFold.delete(tab.id) : this.tabFold.add(tab.id);
+            this.saveTabFold();
+            cx.notify();
+          })
+          .child(svg(`mods/workspace-chrome/chevron-${this.tabFold.has(tab.id) ? "right" : "down"}.svg`).size(11)));
     };
 
     // The first tab in the bar is the orchestrator (master): the root of the tree.
@@ -490,16 +514,15 @@ export default class Agents extends View {
       const shownTabs = shownOf(k.group);
       return [header(k.group, [branch]), ...shownTabs.flatMap((tab, j) => {
         const tl = j === shownTabs.length - 1;
-        const all = panesOf(tab.id);
-        // Browser panes become a globe on the tab's row; a tab holding just one agent (no sub-agents) shows it on its own row.
-        const browsers = all.filter(isBrowser);
-        const ps = all.filter((p) => !isBrowser(p));
-        const a = ps.length === 1 ? agentOf.get(ps[0].pane) : null;
-        if (a && !this.tree(terminals(), a.address).length) {
-          order.push(ps[0].pane);
-          return [tabRow(tab, [pass, tl ? "└" : "├"], { solo: { p: ps[0], a }, browsers })];
+        const ps = panesOf(tab.id);
+        // Folded: one row, with the most urgent agent's time and state and a globe per browser pane.
+        if (this.tabFold.has(tab.id)) {
+          const mine = ps.map((p) => ({ p, a: agentOf.get(p.pane) })).filter((x) => x.a);
+          mine.forEach((x) => order.push(x.p.pane));
+          const solo = mine.reduce((m, x) => (!m || (RANK[x.a.status] ?? 0) > (RANK[m.a.status] ?? 0) ? x : m), null);
+          return [tabRow(tab, [pass, tl ? "└" : "├"], { solo, browsers: ps.filter(isBrowser) })];
         }
-        return [tabRow(tab, [pass, tl ? "└" : "├"], { browsers }), ...ps.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === ps.length - 1 ? "└" : "├"]))];
+        return [tabRow(tab, [pass, tl ? "└" : "├"]), ...ps.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === ps.length - 1 ? "└" : "├"]))];
       })];
     });
     // Cmd+] / [ go through every pane: the master tab's first, then every tab of every
