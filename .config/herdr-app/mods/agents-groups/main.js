@@ -309,6 +309,7 @@ export default class Agents extends View {
     const order = []; // the listed panes, in the tree's order, for agent.next
     const lines = (lead, h = ROW) => h_flex().gap(0).flex_none().children(this.rail(t, lead, h));
     const base = (path) => (path ?? "").split("/").filter(Boolean).pop() ?? "";
+    const isBrowser = (p) => !p.terminal && /browser/i.test(`${p.mod ?? ""} ${p.title ?? ""}`);
 
     // A pane's row: an agent's session, or the program in it (Neovim, zsh · folder), or a mod's name.
     const paneRows = (p, lead) => {
@@ -368,8 +369,12 @@ export default class Agents extends View {
     const numbers = new Map(tabs.filter((x) => !x.settled).slice(0, 9).map((x, i) => [x.id, i + 1]));
     // Left of the tab's icon, in a fixed width so the names stay lined up when a tab has no number.
     const keyHint = (tab) => div().w(9).mr(-3).flex_none().text_right().text_size(11).font_semibold().text_color(tab.active ? t.accent : t.dim).child(numbers.has(tab.id) ? String(numbers.get(tab.id)) : "");
-    const tabRow = (tab, lead) => {
+    // extra: solo (the tab's one agent, shown on the tab's own row) and browsers (its browser panes, a globe on the row).
+    const tabRow = (tab, lead, extra = {}) => {
       const top = topOf([tab.id]);
+      const solo = extra.solo;
+      const soloOn = solo && solo.p.pane === focusedPane;
+      const when = solo ? this.since(solo.a) : 0;
       return h_flex()
         .id(`tb-${tab.id}`)
         .pr(8)
@@ -380,7 +385,7 @@ export default class Agents extends View {
         .rounded(8)
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
-        .on_click(() => run("tab.select", { id: tab.id }))
+        .on_click(() => (solo ? run("pane.focus", { pane: solo.p.pane }) : run("tab.select", { id: tab.id })))
         // Drag a tab onto a group's row (or onto a tab in it) to move it there.
         .on_mouse_down("left", (_e, cx) => { this.drag = tab.id; cx.notify(); })
         .on_mouse_up("left", () => { if (this.drag && this.drag !== tab.id) moveTab(this.drag, groupOf(tg, tab.id)?.id ?? null); })
@@ -392,7 +397,13 @@ export default class Agents extends View {
         .child(lines(lead))
         .child(keyHint(tab))
         .child(svg("mods/agents-groups/tab.svg").size(14).flex_none().text_color(tab.active ? t.accent : t.dim))
-        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(tab.active ? t.foreground : t.muted).child(clean(tab.name) || `Tab ${tabs.indexOf(tab) + 1}`))        .when(Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })));
+        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(tab.active || soloOn ? t.foreground : t.muted).child(clean(tab.name) || `Tab ${tabs.indexOf(tab) + 1}`))        .children((extra.browsers ?? []).map((b) => div().id(`gl-${b.pane}`).flex_none().p(2).rounded(4).hover((s) => s.bg(t.hover))
+          .when(b.pane === focusedPane, (el) => el.bg(t.selected))
+          .on_click((_e, cx) => { cx.stop_propagation(); run("pane.focus", { pane: b.pane }); })
+          .child(svg("mods/agents-groups/globe.svg").size(13).text_color(BROWSER_COLOR))))
+        .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
+        .when(Boolean(solo), (el) => el.child(this.status(t, solo.a)))
+        .when(!solo && Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })));
     };
 
     // The first tab in the bar is the orchestrator (master): the root of the tree.
@@ -479,8 +490,16 @@ export default class Agents extends View {
       const shownTabs = shownOf(k.group);
       return [header(k.group, [branch]), ...shownTabs.flatMap((tab, j) => {
         const tl = j === shownTabs.length - 1;
-        const ps = panesOf(tab.id);
-        return [tabRow(tab, [pass, tl ? "└" : "├"]), ...ps.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === ps.length - 1 ? "└" : "├"]))];
+        const all = panesOf(tab.id);
+        // Browser panes become a globe on the tab's row; a tab holding just one agent (no sub-agents) shows it on its own row.
+        const browsers = all.filter(isBrowser);
+        const ps = all.filter((p) => !isBrowser(p));
+        const a = ps.length === 1 ? agentOf.get(ps[0].pane) : null;
+        if (a && !this.tree(terminals(), a.address).length) {
+          order.push(ps[0].pane);
+          return [tabRow(tab, [pass, tl ? "└" : "├"], { solo: { p: ps[0], a }, browsers })];
+        }
+        return [tabRow(tab, [pass, tl ? "└" : "├"], { browsers }), ...ps.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === ps.length - 1 ? "└" : "├"]))];
       })];
     });
     // Cmd+] / [ go through every pane: the master tab's first, then every tab of every
