@@ -14,7 +14,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, terminals, run, theme, settings, props, closeOverlay, openOverlay, shared } from "herdr";
+import { agents, spaces, terminals, run, theme, settings, props, closeOverlay, openOverlay, shared, setShared } from "herdr";
 
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
@@ -33,8 +33,13 @@ function inOrder(tabs, s) {
 }
 // The sidebar's rule: a tab's name without the spinner or emoji in front of it.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
-// Group headers can't be selected.
-const selectable = (rows) => rows.filter((r) => r.kind !== "group");
+// Every row can be selected: Enter on a group's row folds or unfolds it.
+const selectable = (rows) => rows;
+// Folds a group the way the sidebar does: tab-groups' shared state, so its tabs are put away for real.
+function toggleFold(g) {
+  const s = tabGroups();
+  setShared("tab-groups", { ...s, groups: s.groups.map((x) => (x.id === g.id ? { ...x, folded: !x.folded } : x)) });
+}
 
 export default class Picker extends View {
   init(_props, cx) {
@@ -45,7 +50,7 @@ export default class Picker extends View {
       this.at = this.filter ? Math.max(0, selectable(this.rows()).findIndex(r => r.kind === "ctx")) : 0;
       cx.notify();
     });
-    this.input.on("submit", (_e, cx) => this.go(selectable(this.rows())[this.at], cx));
+    this.input.on("submit", (_e, cx) => { this.go(selectable(this.rows())[this.at]); cx.notify(); });
     this.input.focus();
     cx.timer.after(600, () => this.input.focus());
     this.at = null;
@@ -77,8 +82,10 @@ export default class Picker extends View {
         const mine = all.filter((a) => a.tab === ctx.id);
         if (f && ![ctx.name, ...mine.map((a) => a.program?.name ?? "")].join(" ").toLowerCase().includes(f)) continue;
         const g = groupOf(s, ctx.id);
-        if (g && g !== last) out.push({ kind: "group", g });
+        if (g && g !== last) out.push({ kind: "group", g, n: w.tabs.filter((x) => s.tabs[x.id] === g.id).length });
         last = g;
+        // A folded group lists only its header (and the tab you're on), unless you're searching.
+        if (g?.folded && !f && !ctx.active) continue;
         out.push({ kind: "ctx", w, ctx, mine, team: teamOf(mine.map((a) => a.address)), g, root: ctx === w.tabs[0] });
       }
     }
@@ -88,6 +95,7 @@ export default class Picker extends View {
 
   go(r) {
     if (!r) return;
+    if (r.kind === "group") return toggleFold(r.g);
     this.close();
     if (r.kind === "ctx") run("tab.select", { id: r.ctx.id });
     else if (r.kind === "new") run("tab.new");
@@ -132,21 +140,31 @@ export default class Picker extends View {
 
     const row = (r) => {
       if (r.kind === "group") {
-        const n = rows.filter((x) => x.kind === "ctx" && x.g === r.g).length;
+        const n = r.n;
+        const gOn = r === sel;
         return h_flex()
-          .h(H.group)
+          .id(`pk-g-${r.g.id}`)
+          .h(H.group - 4)
           .flex_none()
-          .pt(8)
-          .pl(14)
+          .mx(4)
+          .mt(4)
+          .pl(10)
           .pr(10)
           .gap(8)
           .items_center()
+          .rounded(7)
+          .cursor_pointer()
+          .when(gOn, (el) => el.bg(t.hover))
+          .hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => { toggleFold(r.g); cx.notify(); })
           .text_size(12.5)
           .font_semibold()
           .text_color(t.foreground)
           .child(div().size(8).flex_none().rounded(4).bg(MARK[r.g.color] ?? t.accent))
           .child(div().truncate().child(r.g.name))
-          .child(div().text_size(11).font_normal().text_color(t.dim).child(String(n)));
+          .child(div().text_size(11).font_normal().text_color(t.dim).child(String(n)))
+          .child(div().flex_1())
+          .child(svg(`mods/workspace-chrome/chevron-${r.g.folded ? "right" : "down"}.svg`).size(11).flex_none().text_color(t.dim));
       }
       const on = r === sel;
       if (r.kind === "new") {
@@ -250,6 +268,6 @@ export default class Picker extends View {
           .children(rows.map((r, i) => (visible(i) ? place(row(r), i) : null)).filter(Boolean)),
       )
       .child(h_flex().px(10).pb(2).gap(14).text_size(11).text_color(t.dim)
-        .child("↵ go").child("tab move to group").child("ctrl+d close tab"));
+        .child("↵ go / fold").child("tab move to group").child("ctrl+d close tab"));
   }
 }
