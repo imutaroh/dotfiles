@@ -129,12 +129,30 @@ function placeTab(tabId, targetId) {
   setShared(GROUPS_KEY, { ...tg, tabs });
 }
 
-// Moves a terminal pane into another tab, beside that tab's last pane: its pane is taken away
-// (the program keeps running) and a new one is made for it there.
-function movePane(p, targetPane) {
-  run("terminal.park", { terminal: p.terminal });
-  run("pane.focus", { pane: targetPane });
-  run("terminal.keep", { terminal: p.terminal, place: "right" });
+// Moves a terminal pane into another tab, beside targetPane: its pane is taken away (the program
+// keeps running) and a new one is made for it there. run() only queues a command, so each step
+// waits until the last one shows in panes() / focused(): keep does nothing for a terminal that still
+// has a pane, and placed before the focus lands it goes beside the wrong pane. If anything doesn't
+// land in time, the terminal gets a tab of its own rather than being left without a pane.
+function movePane(p, targetPane, cx) {
+  const term = p.terminal;
+  const paneOf = () => panes().find((x) => x.terminal === term);
+  cx.spawn(async (cx) => {
+    // Up to 3 s for each step to show.
+    const waitFor = async (ok) => {
+      for (let i = 0; i < 30; i++) {
+        if (ok()) return true;
+        await cx.sleep(100);
+      }
+      return ok();
+    };
+    run("terminal.park", { terminal: term });
+    if (!(await waitFor(() => !paneOf()))) return;
+    run("pane.focus", { pane: targetPane });
+    const there = await waitFor(() => focused()?.pane === targetPane);
+    run("terminal.keep", { terminal: term, place: there ? "right" : "tab" });
+    if (!(await waitFor(() => Boolean(paneOf())))) run("terminal.keep", { terminal: term, place: "tab" });
+  });
 }
 
 function toggleGroup(gid) {
@@ -172,6 +190,8 @@ export default class Agents extends View {
         else if (c === "prev") this.step(-1);
         else if (c === "fold-tabs") this.foldAll();
         else if (c === "fold-tab") this.foldShown();
+        // "move-pane:<terminal>:<pane>": what dropping a pane on another tab does (for scripts and checks).
+        else if (c.startsWith("move-pane:")) { const [, term, target] = c.split(":"); movePane({ terminal: term }, target, cx); }
         cx.notify();
       }
     });
@@ -391,7 +411,7 @@ export default class Agents extends View {
         .when(this.dragPane?.pane === p.pane, (el) => el.opacity(0.5))
         // A pane dropped on a pane of another tab goes to that tab too, beside it.
         .on_mouse_move((_e, cx) => { if (this.dragPane && this.over !== p.pane) { this.over = p.pane; cx.notify(); } })
-        .on_mouse_up("left", () => { const dp = this.dragPane; if (dp && dp.tab !== p.tab) movePane(dp, p.pane); })
+        .on_mouse_up("left", (_e, cx) => { const dp = this.dragPane; if (dp && dp.tab !== p.tab) movePane(dp, p.pane, cx); })
         .when(Boolean(this.dragPane) && this.over === p.pane && this.dragPane.tab !== p.tab, (el) => el.bg(`${t.accent}33`).border_1().border_color(t.accent))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
@@ -453,11 +473,11 @@ export default class Agents extends View {
         .relative()
         .on_mouse_down("left", (_e, cx) => { this.drag = tab.id; cx.notify(); })
         .on_mouse_move((_e, cx) => { if ((this.drag || this.dragPane) && this.over !== tab.id) { this.over = tab.id; cx.notify(); } })
-        .on_mouse_up("left", () => {
+        .on_mouse_up("left", (_e, cx) => {
           if (this.drag && this.drag !== tab.id) placeTab(this.drag, tab.id);
           const dp = this.dragPane;
           const into = panesOf(tab.id);
-          if (dp && dp.tab !== tab.id && into.length) movePane(dp, into[into.length - 1].pane);
+          if (dp && dp.tab !== tab.id && into.length) movePane(dp, into[into.length - 1].pane, cx);
         })
         .when(this.drag === tab.id, (el) => el.opacity(0.5))
         .when(Boolean(this.dragPane) && this.over === tab.id && this.dragPane.tab !== tab.id, (el) => el.bg(`${t.accent}33`).border_1().border_color(t.accent))
