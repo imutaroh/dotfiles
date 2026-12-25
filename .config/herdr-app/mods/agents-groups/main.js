@@ -1,5 +1,5 @@
 // The sidebar as a tree: the first tab in the bar (the orchestrator, master) at the root with
-// a crown (its own panes aren't listed), then the tab groups, each group's tabs, each tab's panes
+// a crown (its own panes aren't listed; drag another tab onto it, or it onto another tab, and the two swap), then the tab groups, each group's tabs, each tab's panes
 // (an agent's session, or the program in it: Neovim, zsh · folder), and sub-agents under agents.
 //
 // Changed from the `agents` mod shipped with Herdr (https://github.com/herdrdev/herdr-app, Apache-2.0):
@@ -132,6 +132,22 @@ function placeTab(tabId, targetId) {
   setShared(GROUPS_KEY, { ...tg, tabs });
 }
 
+// The first tab and another tab trade places and groups. The two moves come out the same whichever
+// runs first: run() only queues them.
+function swapFirst(tabId) {
+  const space = spaces().find((sp) => sp.tabs.some((x) => x.id === tabId));
+  const at = space ? space.tabs.findIndex((x) => x.id === tabId) : -1;
+  if (at < 1) return;
+  const first = space.tabs[0].id;
+  run("tab.move", { id: tabId, index: 1 });
+  if (at > 1) run("tab.move", { id: first, index: at + 1 });
+  const tg = shared(GROUPS_KEY) ?? { groups: [], tabs: {} };
+  const { [tabId]: mine, [first]: its, ...tabs } = tg.tabs;
+  if (its) tabs[tabId] = its;
+  if (mine) tabs[first] = mine;
+  setShared(GROUPS_KEY, { ...tg, tabs });
+}
+
 // Moves a terminal pane into another tab, beside targetPane: its pane is taken away (the program
 // keeps running) and a new one is made for it there. run() only queues a command, so each step
 // waits until the last one shows in panes() / focused(): keep does nothing for a terminal that still
@@ -214,6 +230,8 @@ export default class Agents extends View {
         else if (c === "prev") this.step(-1);
         else if (c === "fold-tabs") this.foldAll();
         else if (c === "fold-tab") this.foldShown();
+        // "swap-first:<tab>": what dropping a tab on the first one does (for scripts and checks).
+        else if (c.startsWith("swap-first:")) swapFirst(c.slice("swap-first:".length));
         // "move-pane:<terminal>:<pane>": what dropping a pane on another tab does (for scripts and checks).
         else if (c.startsWith("move-pane:")) { const [, term, target] = c.split(":"); movePane({ terminal: term }, target, cx); }
         cx.notify();
@@ -545,14 +563,17 @@ export default class Agents extends View {
         .on_mouse_down("left", (_e, cx) => { this.drag = tab.id; cx.notify(); })
         .on_mouse_move((_e, cx) => { if ((this.drag || this.dragPane) && this.over !== tab.id) { this.over = tab.id; cx.notify(); } })
         .on_mouse_up("left", (_e, cx) => {
-          if (this.drag && this.drag !== tab.id) placeTab(this.drag, tab.id);
+          if (this.drag && this.drag === tabs[0].id) swapFirst(tab.id);
+          else if (this.drag && this.drag !== tab.id) placeTab(this.drag, tab.id);
           const dp = this.dragPane;
           const into = panesOf(tab.id);
           if (dp && dp.tab !== tab.id && into.length) movePane(dp, into[into.length - 1].pane, cx);
         })
         .when(this.drag === tab.id, (el) => el.opacity(0.5))
         .when(Boolean(this.dragPane) && this.over === tab.id && this.dragPane.tab !== tab.id, (el) => el.bg(`${t.accent}33`).border_1().border_color(t.accent))
-        .when(Boolean(this.drag) && this.drag !== tab.id && this.over === tab.id, (el) => {
+        // The first tab swaps with the tab it's dropped on, so that tab lights up instead of a line.
+        .when(this.drag === tabs[0].id && this.over === tab.id, (el) => el.bg(`${t.accent}33`).border_1().border_color(t.accent))
+        .when(Boolean(this.drag) && this.drag !== tab.id && this.drag !== tabs[0].id && this.over === tab.id, (el) => {
           const ids = tabs.map((x) => x.id);
           const after = ids.indexOf(this.drag) < ids.indexOf(tab.id);
           return el.child(div().absolute().left(STEP * 2).right(4).h(2).rounded(1).bg(t.accent).when(after, (d) => d.bottom(-1)).when(!after, (d) => d.top(-1)));
@@ -611,7 +632,7 @@ export default class Agents extends View {
         .cursor_pointer()
         .hover((s) => s.bg(`${color}40`))
         // While a tab is being dragged, the row under the pointer says it will take it.
-        .when(Boolean(this.drag) && !g.tabs.some((x) => x.id === this.drag), (el) => el.hover((s) => s.bg(`${color}66`).border_1().border_color(color)))
+        .when(Boolean(this.drag) && (tg.tabs[this.drag] ?? null) !== (g.tabGroup?.id ?? null), (el) => el.hover((s) => s.bg(`${color}66`).border_1().border_color(color)))
         .on_mouse_up("left", () => { if (this.drag) moveTab(this.drag, g.tabGroup?.id ?? null); })
         .on_mouse_down("left", () => { this.drag = null; this.dragPane = null; })
         .on_mouse_move((_e, cx) => { if (this.drag && this.over !== g.id) { this.over = g.id; cx.notify(); } })
@@ -653,6 +674,12 @@ export default class Agents extends View {
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .on_click(() => run("tab.select", { id: rootTab.id }))
+      // It's a tab like the others: drop another tab here, or this one on another tab, and they swap.
+      .on_mouse_down("left", (_e, cx) => { this.drag = rootTab.id; cx.notify(); })
+      .on_mouse_move((_e, cx) => { if (this.drag && this.over !== rootTab.id) { this.over = rootTab.id; cx.notify(); } })
+      .on_mouse_up("left", () => { if (this.drag && this.drag !== rootTab.id) swapFirst(this.drag); })
+      .when(this.drag === rootTab.id, (el) => el.opacity(0.5))
+      .when(Boolean(this.drag) && this.drag !== rootTab.id && this.over === rootTab.id, (el) => el.bg(`${t.accent}33`).border_1().border_color(t.accent))
       .child(keyHint(rootTab))
       .child(div().size(24).flex_none().rounded(7).bg(ROOT_COLOR).flex().items_center().justify_center()
         .child(svg("mods/agents-groups/crown.svg").size(16).text_color("#1d2026")))
