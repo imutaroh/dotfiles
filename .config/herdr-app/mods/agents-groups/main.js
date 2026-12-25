@@ -389,6 +389,10 @@ export default class Agents extends View {
         // Only a terminal can be moved to another tab (a mod's pane, like the browser, can't).
         .when(Boolean(p.terminal), (el) => el.on_mouse_down("left", (_e, cx) => { this.dragPane = p; cx.notify(); }))
         .when(this.dragPane?.pane === p.pane, (el) => el.opacity(0.5))
+        // A pane dropped on a pane of another tab goes to that tab too, beside it.
+        .on_mouse_move((_e, cx) => { if (this.dragPane && this.over !== p.pane) { this.over = p.pane; cx.notify(); } })
+        .on_mouse_up("left", () => { const dp = this.dragPane; if (dp && dp.tab !== p.tab) movePane(dp, p.pane); })
+        .when(Boolean(this.dragPane) && this.over === p.pane && this.dragPane.tab !== p.tab, (el) => el.bg(`${t.accent}33`).border_1().border_color(t.accent))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: p.tab, space: a?.space } } });
