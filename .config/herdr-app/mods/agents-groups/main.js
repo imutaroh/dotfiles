@@ -364,6 +364,9 @@ export default class Agents extends View {
     const topOf = (tabIds) => list.filter((a) => tabIds.includes(a.tab)).reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
 
     // A tab's row; its panes hang under it.
+    // The number Cmd+N (tab.select:N) goes to, as tab-groups counts it: settled tabs (in folded groups) are skipped. Only 1-9 have a key.
+    const numbers = new Map(tabs.filter((x) => !x.settled).slice(0, 9).map((x, i) => [x.id, i + 1]));
+    const keyHint = (tab) => numbers.has(tab.id) && div().flex_none().text_size(11).text_color(tab.active ? t.muted : t.dim).child(`⌘${numbers.get(tab.id)}`);
     const tabRow = (tab, lead) => {
       const top = topOf([tab.id]);
       return h_flex()
@@ -388,6 +391,7 @@ export default class Agents extends View {
         .child(lines(lead))
         .child(svg("mods/agents-groups/tab.svg").size(14).flex_none().text_color(tab.active ? t.accent : t.dim))
         .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(tab.active ? t.foreground : t.muted).child(clean(tab.name) || `Tab ${tabs.indexOf(tab) + 1}`))
+        .when(numbers.has(tab.id), (el) => el.child(keyHint(tab)))
         .when(Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })));
     };
 
@@ -464,6 +468,7 @@ export default class Agents extends View {
       .child(div().size(24).flex_none().rounded(7).bg(ROOT_COLOR).flex().items_center().justify_center()
         .child(svg("mods/agents-groups/crown.svg").size(16).text_color("#1d2026")))
       .child(div().flex_1().min_w(0).truncate().text_size(14).font_semibold().text_color(t.foreground).child(clean(rootTab.name) || "master"))
+      .when(numbers.has(rootTab.id), (el) => el.child(keyHint(rootTab)))
       .when(Boolean(rootTop) && rootTop !== "idle", (el) => el.child(this.status(t, { status: rootTop })));
 
     // The master tab's own panes aren't listed: its row stands for the whole tab.
