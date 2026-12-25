@@ -169,6 +169,9 @@ function toggleSidebar(cx) {
     const pane = focused()?.pane;
     run("layout.hide", { id: "sidebar" });
     if (pane) run("pane.focus", { pane });
+    // ブラウザのペインは、キー入力を自分の窓で受ける。もう選ばれているペインへの pane.focus は mod に伝わらないので、直接頼む
+    const p = panes().find((x) => x.pane === pane);
+    if (p && !p.terminal && /browser/i.test(`${p.mod ?? ""} ${p.title ?? ""}`)) exec(`${home()}/.local/bin/herdr-browser`, ["focus"], { timeout: 5000 }).catch(() => null);
     return;
   }
   run("layout.show", { id: "sidebar" });

@@ -17,7 +17,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, window, layout, nextCommand, checking } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, window, layout, nextCommand, checking, exec, home } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -156,6 +156,15 @@ function movePane(p, targetPane, cx) {
     run("terminal.keep", { terminal: term, place: there ? "right" : "tab" });
     if (!(await waitFor(() => Boolean(paneOf())))) run("terminal.keep", { terminal: term, place: "tab" });
   });
+}
+
+const isBrowser = (p) => !p.terminal && /browser/i.test(`${p.mod ?? ""} ${p.title ?? ""}`);
+
+// Enter in the tree: goes to a pane. pane.focus tells a mod pane nothing when it's already the focused
+// one (you came here from it), and the browser's keys go to its own window, so ask the browser itself.
+function enterPane(p) {
+  run("pane.focus", { pane: p.pane });
+  if (isBrowser(p) && focused()?.pane === p.pane) exec(`${home()}/.local/bin/herdr-browser`, ["focus"], { timeout: 5000 }).catch(() => null);
 }
 
 function toggleGroup(gid) {
@@ -442,14 +451,13 @@ export default class Agents extends View {
     const order = []; // the listed panes, in the tree's order, for agent.next
     const lines = (lead, h = ROW) => h_flex().gap(0).flex_none().children(this.rail(t, lead, h));
     const base = (path) => (path ?? "").split("/").filter(Boolean).pop() ?? "";
-    const isBrowser = (p) => !p.terminal && /browser/i.test(`${p.mod ?? ""} ${p.title ?? ""}`);
 
     // A pane's row: an agent's session, or the program in it (Neovim, zsh · folder), or a mod's name.
     const paneRows = (p, lead) => {
       order.push(p.pane);
       const a = agentOf.get(p.pane);
       const subs = a ? this.tree(all, a.address) : [];
-      const browser = !p.terminal && /browser/i.test(`${p.mod ?? ""} ${p.title ?? ""}`);
+      const browser = isBrowser(p);
       const pic = browser ? svg("mods/agents-groups/globe.svg").size(16).flex_none().text_color(BROWSER_COLOR) : icon(p.program, 16, t.foreground);
       const on = p.pane === focusedPane;
       const name = a
@@ -458,7 +466,7 @@ export default class Agents extends View {
       // An agent on another machine (`vps/t7`) says which.
       const machine = a?.address.includes("/") ? a.address.split("/")[0] : null;
       const when = a ? this.since(a) : 0;
-      const row = this.row(t, `pn-${p.pane}`, () => run("pane.focus", { pane: p.pane }), h_flex()
+      const row = this.row(t, `pn-${p.pane}`, () => enterPane(p), h_flex()
         .id(`pn-${p.pane}`)
         .pr(8)
         .h(PANE_ROW)
@@ -628,8 +636,9 @@ export default class Agents extends View {
     const rootTop = rootTab ? topOf([rootTab.id]) : null;
     // From the tree: tab.select on the tab you're already on would leave the keyboard here, so go to a pane.
     const enterTab = (tab) => {
-      const ps = panesOf(tab.id).map((p) => p.pane);
-      if (ps.length) run("pane.focus", { pane: ps.includes(focused()?.pane) ? focused().pane : ps[0] });
+      const ps = panesOf(tab.id);
+      const p = ps.find((x) => x.pane === focused()?.pane) ?? ps[0];
+      if (p) enterPane(p);
     };
     const root = rootTab && this.row(t, `tb-${rootTab.id}`, () => enterTab(rootTab), h_flex()
       .id("ag-root")
