@@ -6,6 +6,8 @@
 // the list is a tree of tab groups, tabs and panes (the sort menu, the Priority view and pins are
 // gone), a right-click menu on the rows, and agent rows named after the agent's session.
 // keys.json "agents-groups.next" / ".prev" move to the next or previous pane in the tree's order.
+// Cmd+H from the leftmost pane puts the keyboard here ("focusable" in mod.json), like Neovim's file
+// tree: j / k pick a row, Enter folds a group or a tab, or goes to a pane. Cmd+L goes back.
 //
 // The groups belong to the tab-groups mod and live in its shared state; nothing is stored here.
 //   Header click      folds the group, the same as its chip in the tab bar; tab-groups' sync does the settling
@@ -13,7 +15,7 @@
 //   Row right-click   opens tab-groups' tab menu, to move the tab to another group
 
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, window, layout, nextCommand, checking } from "herdr";
 
 function find(node, id) {
@@ -181,12 +183,20 @@ export default class Agents extends View {
     this.tabFold = new Set(JSON.parse(localStorage.getItem("tabFold") ?? "[]"));
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
+    // The keyboard in the tree: the rows j / k go through, as last drawn, and the one picked.
+    this.keys = cx.focus_handle();
+    this.keyed = false;
+    this.nav = [];
+    this.cursor = null;
+    this.cursorAt = 0;
+    this.scroll = ScrollHandle.new();
     cx.timer.every(30000, (cx) => cx.notify());
     if (checking()) return;
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "next") this.step(1);
+        if (c === "focus") this.takeKeys(cx);
+        else if (c === "next") this.step(1);
         else if (c === "prev") this.step(-1);
         else if (c === "fold-tabs") this.foldAll();
         else if (c === "fold-tab") this.foldShown();
@@ -197,6 +207,56 @@ export default class Agents extends View {
     });
   }
 
+  // pane.go landed here: start on the row of the pane you came from, or its tab's when it has none.
+  takeKeys(cx) {
+    // The rail has no tree to go through.
+    if (narrow()) return run("pane.go", { direction: "right" });
+    const f = focused();
+    const at = [`pn-${f?.pane}`, `tb-${f?.tab}`].map((id) => this.nav.findIndex((r) => r.id === id)).find((i) => i >= 0);
+    this.pick(at ?? 0);
+    this.keys.focus();
+    if (this.keyed) return;
+    this.keyed = true;
+    // Nothing tells a mod it lost the keyboard, so look, to take the mark off.
+    cx.spawn(async (cx) => {
+      do await cx.sleep(100); while (this.keys.is_focused());
+      this.keyed = false;
+      cx.notify();
+    });
+  }
+
+  pick(i) {
+    this.cursorAt = Math.max(0, Math.min(this.nav.length - 1, i));
+    this.cursor = this.nav[this.cursorAt]?.id ?? null;
+    // The master row (first) is above the scrolled list.
+    if (this.cursorAt > 0) this.scroll.scroll_to_item(this.cursorAt - 1);
+  }
+
+  key(e, cx) {
+    const m = e.modifiers;
+    if (m.control || m.alt || m.platform) return;
+    const at = this.nav.findIndex((r) => r.id === this.cursor);
+    // The picked row is gone (its tab closed): the key only picks the one now in its place.
+    if (at < 0 && ["j", "k", "enter"].includes(e.key)) this.pick(this.cursorAt);
+    else if (e.key === "j") this.pick(at + 1);
+    else if (e.key === "k") this.pick(at - 1);
+    else if (e.key === "enter") this.nav[at].enter();
+    else return;
+    cx.stop_propagation();
+    cx.notify();
+  }
+
+  // Lists a row for j / k; Enter runs `enter`. Called in the order the rows are drawn.
+  row(t, id, enter, el) {
+    this.nav.push({ id, enter });
+    return el.when(this.keyed && this.cursor === id, (el) => el.bg(t.selected).border_1().border_color(t.accent));
+  }
+
+  toggleTab(id) {
+    this.tabFold.has(id) ? this.tabFold.delete(id) : this.tabFold.add(id);
+    this.saveTabFold();
+  }
+
   saveTabFold() {
     localStorage.setItem("tabFold", JSON.stringify([...this.tabFold]));
   }
@@ -204,9 +264,7 @@ export default class Agents extends View {
   // Folds or unfolds the tab you're on (Cmd+Shift+E).
   foldShown() {
     const tab = spaces().find((s) => s.active)?.tabs.find((x) => x.active);
-    if (!tab) return;
-    this.tabFold.has(tab.id) ? this.tabFold.delete(tab.id) : this.tabFold.add(tab.id);
-    this.saveTabFold();
+    if (tab) this.toggleTab(tab.id);
   }
 
   // Folds every tab to one row; if they all already are, unfolds them all.
@@ -259,7 +317,7 @@ export default class Agents extends View {
     const st = kidStatus(k, this.listed);
     const pic = icon(k.program, 14, t.foreground);
     const on = k.address === shown;
-    return h_flex()
+    return this.row(t, `sub-${k.address}`, () => this.peek(k.address), h_flex()
       .id(`sub-${k.address}`)
       .pr(6)
       .h(PANE_ROW)
@@ -273,7 +331,7 @@ export default class Agents extends View {
       .children(this.rail(t, [...lead, ...s.lines], PANE_ROW))
       .when(Boolean(pic), el => el.child(div().ml(2).mr(6).child(pic)))
       .child(div().flex_1().truncate().text_color(on ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
-      .child(this.status(t, { status: st }));
+      .child(this.status(t, { status: st })));
   }
 
   status(t, a) {
@@ -314,6 +372,7 @@ export default class Agents extends View {
     const focusedPane = focused()?.pane;
     const now = Date.now();
     this.track(list, now);
+    this.nav = [];
     const tg = shared(GROUPS_KEY) ?? { groups: [], tabs: {} };
     const tabs = spaces().flatMap(s => s.tabs);
     const allPanes = panes();
@@ -394,7 +453,7 @@ export default class Agents extends View {
       // An agent on another machine (`vps/t7`) says which.
       const machine = a?.address.includes("/") ? a.address.split("/")[0] : null;
       const when = a ? this.since(a) : 0;
-      const row = h_flex()
+      const row = this.row(t, `pn-${p.pane}`, () => run("pane.focus", { pane: p.pane }), h_flex()
         .id(`pn-${p.pane}`)
         .pr(8)
         .h(PANE_ROW)
@@ -431,7 +490,7 @@ export default class Agents extends View {
         .when(Boolean(machine), (el) => el.child(div().text_size(10).text_color(t.dim).child(machine)))
         .when(subs.length > 0, (el) => el.child(fold(a, subs)))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
-        .when(Boolean(a), (el) => el.child(this.status(t, a)));
+        .when(Boolean(a), (el) => el.child(this.status(t, a))));
       if (!a || this.folded.has(a.address)) return [row];
       const under = lead.map((l) => (l === "├" || l === "│" ? "│" : ""));
       return [row, ...subs.map((s) => this.subRow(t, s, shown, under))];
@@ -451,7 +510,7 @@ export default class Agents extends View {
       const solo = extra.solo;
       const soloOn = solo && solo.p.pane === focusedPane;
       const when = solo ? this.since(solo.a) : 0;
-      return h_flex()
+      return this.row(t, `tb-${tab.id}`, () => this.toggleTab(tab.id), h_flex()
         .id(`tb-${tab.id}`)
         .pr(8)
         .h(ROW)
@@ -463,8 +522,7 @@ export default class Agents extends View {
         .hover((s) => s.bg(t.hover))
         // A click anywhere on the row folds or unfolds the tab, and goes to it.
         .on_click((_e, cx) => {
-          this.tabFold.has(tab.id) ? this.tabFold.delete(tab.id) : this.tabFold.add(tab.id);
-          this.saveTabFold();
+          this.toggleTab(tab.id);
           if (!tab.active) run("tab.select", { id: tab.id });
           cx.notify();
         })
@@ -499,7 +557,7 @@ export default class Agents extends View {
           .child(svg("mods/agents-groups/globe.svg").size(13).text_color(BROWSER_COLOR))))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
         .when(Boolean(solo), (el) => el.child(this.status(t, solo.a)))        .child(div().flex_none().p(2).text_color(t.dim)
-          .child(svg(`mods/workspace-chrome/chevron-${this.tabFold.has(tab.id) ? "right" : "down"}.svg`).size(11)));
+          .child(svg(`mods/workspace-chrome/chevron-${this.tabFold.has(tab.id) ? "right" : "down"}.svg`).size(11))));
     };
 
     // The first tab in the bar is the orchestrator (master): the root of the tree.
@@ -522,7 +580,11 @@ export default class Agents extends View {
       const open = isOpen(g);
       const top = topOf(g.tabs.map((x) => x.id));
       const color = g.tabGroup ? (COLORS[g.tabGroup.color] ?? "#888888") : "#888888";
-      return h_flex()
+      const toggle = () => {
+        if (g.tabGroup) toggleGroup(g.tabGroup.id);
+        else open ? this.folded.add(g.id) : this.folded.delete(g.id);
+      };
+      return this.row(t, g.id, toggle, h_flex()
         .id(g.id)
         .pr(8)
         .h(36)
@@ -545,8 +607,7 @@ export default class Agents extends View {
           if (g.tabGroup) openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 250, props: { group: g.tabGroup.id } });
         })
         .on_click((_e, cx) => {
-          if (g.tabGroup) toggleGroup(g.tabGroup.id);
-          else open ? this.folded.add(g.id) : this.folded.delete(g.id);
+          toggle();
           cx.notify();
         })
         .child(lines(lead, 36))
@@ -556,11 +617,11 @@ export default class Agents extends View {
         .child(div().flex_1())
         .when(!open, (el) => el
           .when(Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })))
-          .child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim)));
+          .child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim))));
     };
 
     const rootTop = rootTab ? topOf([rootTab.id]) : null;
-    const root = rootTab && h_flex()
+    const root = rootTab && this.row(t, `tb-${rootTab.id}`, () => run("tab.select", { id: rootTab.id }), h_flex()
       .id("ag-root")
       .h(48)
       .pl(6)
@@ -577,7 +638,7 @@ export default class Agents extends View {
       .child(div().size(24).flex_none().rounded(7).bg(ROOT_COLOR).flex().items_center().justify_center()
         .child(svg("mods/agents-groups/crown.svg").size(16).text_color("#1d2026")))
       .child(div().flex_1().min_w(0).truncate().text_size(14).font_semibold().text_color(t.foreground).child(clean(rootTab.name) || "master"))
-      .when(Boolean(rootTop) && rootTop !== "idle", (el) => el.child(this.status(t, { status: rootTop })));
+      .when(Boolean(rootTop) && rootTop !== "idle", (el) => el.child(this.status(t, { status: rootTop }))));
 
     // The master tab's own panes aren't listed: its row stands for the whole tab.
     const kids = groups.map((g) => ({ group: g }));
@@ -616,7 +677,9 @@ export default class Agents extends View {
       .on_mouse_up("left", (_e, cx) => { if (this.drag || this.dragPane) { this.drag = null; this.dragPane = null; this.over = null; cx.notify(); } })
       .on_mouse_down_out((_e, cx) => { if (this.drag || this.dragPane) { this.drag = null; this.dragPane = null; this.over = null; cx.notify(); } })
       .text_size(13.5)
+      // The keys land on an element of its own: on the tree itself, a click on any row would take the keyboard from the terminal.
+      .child(div().id("agents-keys").absolute().size(0).track_focus(this.keys).on_key_down((e, cx) => this.key(e, cx)))
       .when(Boolean(root), (el) => el.child(root))
-      .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().mode("always").children(rows));
+      .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().track_scroll(this.scroll).mode("always").children(rows));
   }
 }
