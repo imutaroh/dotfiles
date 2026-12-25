@@ -425,9 +425,7 @@ export default class Agents extends View {
           .on_click((_e, cx) => { cx.stop_propagation(); run("pane.focus", { pane: b.pane }); })
           .child(svg("mods/agents-groups/globe.svg").size(13).text_color(BROWSER_COLOR))))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
-        .when(Boolean(solo), (el) => el.child(this.status(t, solo.a)))
-        .when(!solo && Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })))
-        .child(div().id(`tf-${tab.id}`).flex_none().p(2).rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .when(Boolean(solo), (el) => el.child(this.status(t, solo.a)))        .child(div().id(`tf-${tab.id}`).flex_none().p(2).rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .on_click((_e, cx) => {
             cx.stop_propagation();
