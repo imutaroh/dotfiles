@@ -437,7 +437,13 @@ export default class Agents extends View {
         .rounded(8)
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
-        .on_click(() => (solo ? run("pane.focus", { pane: solo.p.pane }) : run("tab.select", { id: tab.id })))
+        // A click anywhere on the row folds or unfolds the tab, and goes to it.
+        .on_click((_e, cx) => {
+          this.tabFold.has(tab.id) ? this.tabFold.delete(tab.id) : this.tabFold.add(tab.id);
+          this.saveTabFold();
+          if (!tab.active) run("tab.select", { id: tab.id });
+          cx.notify();
+        })
         // Drag a tab onto another tab to put it there (a line shows where), or onto a group's row.
         // Drag a pane onto a tab to move the pane into it (the tab lights up).
         .relative()
@@ -468,14 +474,7 @@ export default class Agents extends View {
           .on_click((_e, cx) => { cx.stop_propagation(); run("pane.focus", { pane: b.pane }); })
           .child(svg("mods/agents-groups/globe.svg").size(13).text_color(BROWSER_COLOR))))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
-        .when(Boolean(solo), (el) => el.child(this.status(t, solo.a)))        .child(div().id(`tf-${tab.id}`).flex_none().p(2).rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-          .on_click((_e, cx) => {
-            cx.stop_propagation();
-            this.tabFold.has(tab.id) ? this.tabFold.delete(tab.id) : this.tabFold.add(tab.id);
-            this.saveTabFold();
-            cx.notify();
-          })
+        .when(Boolean(solo), (el) => el.child(this.status(t, solo.a)))        .child(div().flex_none().p(2).text_color(t.dim)
           .child(svg(`mods/workspace-chrome/chevron-${this.tabFold.has(tab.id) ? "right" : "down"}.svg`).size(11)));
     };
 
