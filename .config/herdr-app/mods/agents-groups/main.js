@@ -621,7 +621,12 @@ export default class Agents extends View {
     };
 
     const rootTop = rootTab ? topOf([rootTab.id]) : null;
-    const root = rootTab && this.row(t, `tb-${rootTab.id}`, () => run("tab.select", { id: rootTab.id }), h_flex()
+    // From the tree: tab.select on the tab you're already on would leave the keyboard here, so go to a pane.
+    const enterTab = (tab) => {
+      const ps = panesOf(tab.id).map((p) => p.pane);
+      if (ps.length) run("pane.focus", { pane: ps.includes(focused()?.pane) ? focused().pane : ps[0] });
+    };
+    const root = rootTab && this.row(t, `tb-${rootTab.id}`, () => enterTab(rootTab), h_flex()
       .id("ag-root")
       .h(48)
       .pl(6)
