@@ -571,7 +571,7 @@ export default class Agents extends View {
           const solo = mine.reduce((m, x) => (!m || (RANK[x.a.status] ?? 0) > (RANK[m.a.status] ?? 0) ? x : m), null);
           // The pane you're on stays in sight under its folded tab.
           const here = ps.find((p) => p.pane === focusedPane);
-          return [tabRow(tab, [pass, tl ? "└" : "├"], { solo, browsers: ps.filter(isBrowser) }), ...(here ? paneRows(here, [pass, tl ? "" : "│", "└"]) : [])];
+          return [tabRow(tab, [pass, tl ? "└" : "├"], { solo }), ...(here ? paneRows(here, [pass, tl ? "" : "│", "└"]) : [])];
         }
         return [tabRow(tab, [pass, tl ? "└" : "├"]), ...ps.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === ps.length - 1 ? "└" : "├"]))];
       })];
