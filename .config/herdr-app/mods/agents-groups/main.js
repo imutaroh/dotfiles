@@ -275,9 +275,8 @@ export default class Agents extends View {
     const agentOf = new Map(list.map((a) => [a.pane, a]));
 
     // A row reads the agent's own session title, since a tab can hold several agents;
-    // before it has one, the tab's name. Never an automatic tab number unless two rows
-    // would otherwise read the same.
-    const label = (a) => sessionTitle(a) ?? a.tab_name ?? a.program?.name ?? "";
+    // before it has one, just the program ("Claude Code"), not a name borrowed from the tab.
+    const label = (a) => sessionTitle(a) ?? a.program?.name ?? "";
     const detail = new Map(list.map(a => [a.address, /^\d+$/.test(label(a)) ? null : label(a)]));
     const seen = {};
     for (const a of list) { const k = detail.get(a.address) ?? ""; seen[k] = (seen[k] ?? 0) + 1; }
@@ -533,11 +532,7 @@ export default class Agents extends View {
           const here = ps.find((p) => p.pane === focusedPane);
           return [tabRow(tab, [pass, tl ? "└" : "├"], { solo, browsers: ps.filter(isBrowser) }), ...(here ? paneRows(here, [pass, tl ? "" : "│", "└"]) : [])];
         }
-        // A Claude that has just started has no session name yet: it gets no row until it has one
-        // (its tab is still listed, since Cmd+N counts it).
-        const named = ps.filter((p) => { const x = agentOf.get(p.pane); return !x || sessionTitle(x); });
-        ps.filter((p) => !named.includes(p)).forEach((p) => order.push(p.pane));
-        return [tabRow(tab, [pass, tl ? "└" : "├"]), ...named.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === named.length - 1 ? "└" : "├"]))];
+        return [tabRow(tab, [pass, tl ? "└" : "├"]), ...ps.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === ps.length - 1 ? "└" : "├"]))];
       })];
     });
     // Cmd+] / [ go through every pane: the master tab's first, then every tab of every
