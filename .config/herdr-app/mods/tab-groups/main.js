@@ -40,6 +40,8 @@ const FIRST_RUN = {
 // { id: "changes", label: "Changes", icon: "mods/changes/changes.svg" },
 // { id: "issues", label: "Issues", icon: "mods/workspace-chrome/circle-check.svg" } に入れ替える。
 const PANEL_BUTTONS = [];
+// New tabs (Cmd+T, the + menu, a Claude started from another tab) go to the end of this group.
+const NEW_TAB_GROUP = "work";
 const TAB_WIDTH = 180;
 const PICKER = { kind: "popup", at: "top", offset: 40, width: 340 };
 const EDITOR = { kind: "popup", width: 250 };
@@ -265,12 +267,28 @@ class Bar {
     this.pressed = null;
     this.slots = new Map();
     this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}");
+    // Tabs that were already there: only tabs made after this starts go to work on their own.
+    this.known = new Set(allTabs().map((t) => t.id));
     cx.timer.every(1000, () => {
       const s = prune(state());
       this.followClose(s);
+      if (this.adoptNew(s)) return;
       sync(s);
     });
     sync(state());
+  }
+
+  // A new tab with no group joins the end of the group named NEW_TAB_GROUP, if there is one.
+  // Returns true when it moved one, so this tick's sync waits for the move to land.
+  adoptNew(s) {
+    const fresh = allTabs().filter((t) => !this.known.has(t.id));
+    fresh.forEach((t) => this.known.add(t.id));
+    const g = s.groups.find((x) => x.name === NEW_TAB_GROUP);
+    const loose = fresh.filter((t) => !s.tabs[t.id]);
+    if (!g || !loose.length) return false;
+    let next = s;
+    for (const t of loose) { join(t.id, g.id, next); next = state(); }
+    return true;
   }
 
   // Closing the shown tab makes Herdr pick a neighbor regardless of settle. If that's in a folded group, move on to a visible tab.
