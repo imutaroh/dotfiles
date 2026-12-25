@@ -69,6 +69,8 @@ export default class Picker extends View {
     };
     const s = tabGroups();
     const out = [];
+    // The number Cmd+N goes to, counted like the sidebar: settled tabs (in folded groups) are skipped. Only 1-9.
+    this.numbers = new Map(spaces().flatMap((w) => w.tabs).filter((x) => !x.settled).slice(0, 9).map((x, i) => [x.id, i + 1]));
     for (const w of spaces()) {
       let last;
       for (const ctx of inOrder(w.tabs, s)) {
@@ -183,6 +185,7 @@ export default class Picker extends View {
         .on_click(() => this.go(r))
         // The row's gap adds to this, so a group's tabs start 18px further in.
         .when(Boolean(r.g), (el) => el.child(div().w(8).flex_none()))
+        .child(div().w(9).mr(-3).flex_none().text_right().text_size(11).font_semibold().text_color(here ? t.accent : t.dim).child(this.numbers.has(r.ctx.id) ? String(this.numbers.get(r.ctx.id)) : ""))
         .child(icon)
         .child(div().flex_1().truncate().text_color(here || on ? t.foreground : t.muted).when(here || r.root, (d) => d.font_semibold()).child(clean(r.ctx.name) || r.ctx.name))
         .when(r.ctx.status === "blocked", (el) => el.child(div().text_size(11).text_color(t.blocked).child("needs you")))
