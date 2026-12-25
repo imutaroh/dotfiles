@@ -111,6 +111,32 @@ function moveTab(tabId, gid) {
   setShared(GROUPS_KEY, { ...tg, tabs });
 }
 
+// Puts a tab just before (or after) another tab, in that tab's group. Dragging down lands after the
+// target, dragging up before it, so the tab ends where the line under the pointer showed.
+function placeTab(tabId, targetId) {
+  const tg = shared(GROUPS_KEY) ?? { groups: [], tabs: {} };
+  const space = spaces().find((sp) => sp.tabs.some((x) => x.id === tabId));
+  if (!space || tabId === targetId) return;
+  const now = space.tabs.map((x) => x.id);
+  const after = now.indexOf(tabId) < now.indexOf(targetId);
+  const ids = now.filter((id) => id !== tabId);
+  ids.splice(ids.indexOf(targetId) + (after ? 1 : 0), 0, tabId);
+  applyOrder(space, ids);
+  const gid = tg.tabs[targetId] ?? null;
+  const tabs = { ...tg.tabs };
+  if (gid) tabs[tabId] = gid;
+  else delete tabs[tabId];
+  setShared(GROUPS_KEY, { ...tg, tabs });
+}
+
+// Moves a terminal pane into another tab, beside that tab's last pane: its pane is taken away
+// (the program keeps running) and a new one is made for it there.
+function movePane(p, targetPane) {
+  run("terminal.park", { terminal: p.terminal });
+  run("pane.focus", { pane: targetPane });
+  run("terminal.keep", { terminal: p.terminal, place: "right" });
+}
+
 function toggleGroup(gid) {
   const tg = shared(GROUPS_KEY);
   setShared(GROUPS_KEY, { ...tg, groups: tg.groups.map((g) => (g.id === gid ? { ...g, folded: !g.folded } : g)) });
@@ -360,6 +386,9 @@ export default class Agents extends View {
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_click(() => run("pane.focus", { pane: p.pane }))
+        // Only a terminal can be moved to another tab (a mod's pane, like the browser, can't).
+        .when(Boolean(p.terminal), (el) => el.on_mouse_down("left", (_e, cx) => { this.dragPane = p; cx.notify(); }))
+        .when(this.dragPane?.pane === p.pane, (el) => el.opacity(0.5))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: p.tab, space: a?.space } } });
@@ -409,10 +438,24 @@ export default class Agents extends View {
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_click(() => (solo ? run("pane.focus", { pane: solo.p.pane }) : run("tab.select", { id: tab.id })))
-        // Drag a tab onto a group's row (or onto a tab in it) to move it there.
+        // Drag a tab onto another tab to put it there (a line shows where), or onto a group's row.
+        // Drag a pane onto a tab to move the pane into it (the tab lights up).
+        .relative()
         .on_mouse_down("left", (_e, cx) => { this.drag = tab.id; cx.notify(); })
-        .on_mouse_up("left", () => { if (this.drag && this.drag !== tab.id) moveTab(this.drag, groupOf(tg, tab.id)?.id ?? null); })
+        .on_mouse_move((_e, cx) => { if ((this.drag || this.dragPane) && this.over !== tab.id) { this.over = tab.id; cx.notify(); } })
+        .on_mouse_up("left", () => {
+          if (this.drag && this.drag !== tab.id) placeTab(this.drag, tab.id);
+          const dp = this.dragPane;
+          const into = panesOf(tab.id);
+          if (dp && dp.tab !== tab.id && into.length) movePane(dp, into[into.length - 1].pane);
+        })
         .when(this.drag === tab.id, (el) => el.opacity(0.5))
+        .when(Boolean(this.dragPane) && this.over === tab.id && this.dragPane.tab !== tab.id, (el) => el.bg(`${t.accent}33`).border_1().border_color(t.accent))
+        .when(Boolean(this.drag) && this.drag !== tab.id && this.over === tab.id, (el) => {
+          const ids = tabs.map((x) => x.id);
+          const after = ids.indexOf(this.drag) < ids.indexOf(tab.id);
+          return el.child(div().absolute().left(STEP * 2).right(4).h(2).rounded(1).bg(t.accent).when(after, (d) => d.bottom(-1)).when(!after, (d) => d.top(-1)));
+        })
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: tab.id } } });
@@ -472,7 +515,8 @@ export default class Agents extends View {
         // While a tab is being dragged, the row under the pointer says it will take it.
         .when(Boolean(this.drag) && !g.tabs.some((x) => x.id === this.drag), (el) => el.hover((s) => s.bg(`${color}66`).border_1().border_color(color)))
         .on_mouse_up("left", () => { if (this.drag) moveTab(this.drag, g.tabGroup?.id ?? null); })
-        .on_mouse_down("left", () => { this.drag = null; })
+        .on_mouse_down("left", () => { this.drag = null; this.dragPane = null; })
+        .on_mouse_move((_e, cx) => { if (this.drag && this.over !== g.id) { this.over = g.id; cx.notify(); } })
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           if (g.tabGroup) openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 250, props: { group: g.tabGroup.id } });
@@ -546,8 +590,8 @@ export default class Agents extends View {
       .min_h(0)
       .bg(t.chrome)
       // A drag ends with the button, wherever it's let go.
-      .on_mouse_up("left", (_e, cx) => { if (this.drag) { this.drag = null; cx.notify(); } })
-      .on_mouse_down_out((_e, cx) => { if (this.drag) { this.drag = null; cx.notify(); } })
+      .on_mouse_up("left", (_e, cx) => { if (this.drag || this.dragPane) { this.drag = null; this.dragPane = null; this.over = null; cx.notify(); } })
+      .on_mouse_down_out((_e, cx) => { if (this.drag || this.dragPane) { this.drag = null; this.dragPane = null; this.over = null; cx.notify(); } })
       .text_size(13.5)
       .when(Boolean(root), (el) => el.child(root))
       .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().mode("always").children(rows));
