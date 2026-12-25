@@ -366,8 +366,8 @@ export default class Agents extends View {
     // A tab's row; its panes hang under it.
     // The number Cmd+N (tab.select:N) goes to, as tab-groups counts it: settled tabs (in folded groups) are skipped. Only 1-9 have a key.
     const numbers = new Map(tabs.filter((x) => !x.settled).slice(0, 9).map((x, i) => [x.id, i + 1]));
-    // Beside the tab's icon, in a fixed width so the names stay lined up when a tab has no number.
-    const keyHint = (tab) => div().w(9).ml(-4).flex_none().text_size(11).font_semibold().text_color(tab.active ? t.accent : t.dim).child(numbers.has(tab.id) ? String(numbers.get(tab.id)) : "");
+    // Left of the tab's icon, in a fixed width so the names stay lined up when a tab has no number.
+    const keyHint = (tab) => div().w(9).mr(-3).flex_none().text_right().text_size(11).font_semibold().text_color(tab.active ? t.accent : t.dim).child(numbers.has(tab.id) ? String(numbers.get(tab.id)) : "");
     const tabRow = (tab, lead) => {
       const top = topOf([tab.id]);
       return h_flex()
@@ -390,8 +390,8 @@ export default class Agents extends View {
           openOverlay({ mod: GROUPS_KEY, kind: "popup", width: 240, props: { target: { id: tab.id } } });
         })
         .child(lines(lead))
-        .child(svg("mods/agents-groups/tab.svg").size(14).flex_none().text_color(tab.active ? t.accent : t.dim))
         .child(keyHint(tab))
+        .child(svg("mods/agents-groups/tab.svg").size(14).flex_none().text_color(tab.active ? t.accent : t.dim))
         .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(tab.active ? t.foreground : t.muted).child(clean(tab.name) || `Tab ${tabs.indexOf(tab) + 1}`))        .when(Boolean(top) && top !== "idle", (el) => el.child(this.status(t, { status: top })));
     };
 
@@ -455,7 +455,7 @@ export default class Agents extends View {
     const root = rootTab && h_flex()
       .id("ag-root")
       .h(48)
-      .pl(12)
+      .pl(6)
       .pr(12)
       .flex_none()
       .gap(10)
@@ -465,10 +465,11 @@ export default class Agents extends View {
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .on_click(() => run("tab.select", { id: rootTab.id }))
+      .child(keyHint(rootTab))
       .child(div().size(24).flex_none().rounded(7).bg(ROOT_COLOR).flex().items_center().justify_center()
         .child(svg("mods/agents-groups/crown.svg").size(16).text_color("#1d2026")))
-      .child(keyHint(rootTab))
-      .child(div().flex_1().min_w(0).truncate().text_size(14).font_semibold().text_color(t.foreground).child(clean(rootTab.name) || "master"))      .when(Boolean(rootTop) && rootTop !== "idle", (el) => el.child(this.status(t, { status: rootTop })));
+      .child(div().flex_1().min_w(0).truncate().text_size(14).font_semibold().text_color(t.foreground).child(clean(rootTab.name) || "master"))
+      .when(Boolean(rootTop) && rootTop !== "idle", (el) => el.child(this.status(t, { status: rootTop })));
 
     // The master tab's own panes aren't listed: its row stands for the whole tab.
     const kids = groups.map((g) => ({ group: g }));
