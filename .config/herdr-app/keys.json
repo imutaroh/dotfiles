@@ -50,7 +50,7 @@
     "cmd-k": "pane.go:up",
     "cmd-l": "pane.go:right",
     "cmd-shift-r": "tab.rename",
-    "cmd-e": "layout.toggle:sidebar",
+    "cmd-e": "agents-groups.fold-tab",
     "cmd-s": "mod.open:picker-groups",
     "cmd-g": "mod.open:picker-groups",
     "cmd-shift-j": "status-keys.unread",

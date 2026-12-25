@@ -133,7 +133,7 @@ function icon(p, size, color) {
 export default class Agents extends View {
   init(_props, cx) {
     this.folded = new Set();
-    // Tabs shown as one row (their panes put away), kept across restarts. Click a tab's chevron, or Cmd+Shift+E for all.
+    // Tabs shown as one row (their panes put away), kept across restarts. Click a tab's chevron, Cmd+E for the tab you're on, Cmd+Shift+E for all.
     this.tabFold = new Set(JSON.parse(localStorage.getItem("tabFold") ?? "[]"));
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
@@ -145,6 +145,7 @@ export default class Agents extends View {
         if (c === "next") this.step(1);
         else if (c === "prev") this.step(-1);
         else if (c === "fold-tabs") this.foldAll();
+        else if (c === "fold-tab") this.foldShown();
         cx.notify();
       }
     });
@@ -152,6 +153,14 @@ export default class Agents extends View {
 
   saveTabFold() {
     localStorage.setItem("tabFold", JSON.stringify([...this.tabFold]));
+  }
+
+  // Folds or unfolds the tab you're on (Cmd+E).
+  foldShown() {
+    const tab = spaces().find((s) => s.active)?.tabs.find((x) => x.active);
+    if (!tab) return;
+    this.tabFold.has(tab.id) ? this.tabFold.delete(tab.id) : this.tabFold.add(tab.id);
+    this.saveTabFold();
   }
 
   // Folds every tab to one row; if they all already are, unfolds them all.
@@ -518,9 +527,11 @@ export default class Agents extends View {
         // Folded: one row, with the most urgent agent's time and state and a globe per browser pane.
         if (this.tabFold.has(tab.id)) {
           const mine = ps.map((p) => ({ p, a: agentOf.get(p.pane) })).filter((x) => x.a);
-          mine.forEach((x) => order.push(x.p.pane));
+          mine.filter((x) => x.p.pane !== focusedPane).forEach((x) => order.push(x.p.pane));
           const solo = mine.reduce((m, x) => (!m || (RANK[x.a.status] ?? 0) > (RANK[m.a.status] ?? 0) ? x : m), null);
-          return [tabRow(tab, [pass, tl ? "└" : "├"], { solo, browsers: ps.filter(isBrowser) })];
+          // The pane you're on stays in sight under its folded tab.
+          const here = ps.find((p) => p.pane === focusedPane);
+          return [tabRow(tab, [pass, tl ? "└" : "├"], { solo, browsers: ps.filter(isBrowser) }), ...(here ? paneRows(here, [pass, tl ? "" : "│", "└"]) : [])];
         }
         return [tabRow(tab, [pass, tl ? "└" : "├"]), ...ps.flatMap((p, m) => paneRows(p, [pass, tl ? "" : "│", m === ps.length - 1 ? "└" : "├"]))];
       })];
