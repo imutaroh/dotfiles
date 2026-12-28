@@ -67,6 +67,8 @@ const PANE_ROW = 28;
 const STEP = 16;
 // The orchestrator's badge behind its crown.
 const ROOT_COLOR = "#e8c46b";
+// What d asks about: the muted red of the group colors.
+const REMOVE_COLOR = "#cf8fa3";
 // The globe of a browser pane.
 const BROWSER_COLOR = "#6ea8fe";
 
@@ -434,15 +436,23 @@ export default class Agents extends View {
     };
   }
 
-  // The question d asks, in place of the row.
+  // The question d asks, in place of the row and as tall: what goes, a word on it only when it matters, and the keys.
   ask(t, r) {
     const d = r.drop;
-    const line = (text, color) => div().w_full().truncate().text_size(11.5).text_color(color).child(text);
-    const lasting = d.pane && !d.pane.terminal && !isBrowser(d.pane) ? "これは元に戻せません" : "30 分以内なら u で戻せます";
-    return v_flex().id("ag-ask").flex_none().ml(STEP).px(10).py(7).gap(3).rounded(8).bg(`${t.blocked}26`).border_1().border_color(t.blocked)
-      .child(div().w_full().truncate().text_size(12.5).font_semibold().text_color(t.foreground).child(`${d.tab ? "タブ" : "ペイン"}「${d.name}」を消す？`))
-      .child(line([d.count > 1 ? `ペイン ${d.count} 個` : null, d.working ? "エージェントが作業中" : null, lasting].filter(Boolean).join(" · "), t.muted))
-      .child(line("Enter 消す · Esc やめる", t.dim));
+    const lost = d.pane && !d.pane.terminal && !isBrowser(d.pane);
+    const note = [lost ? "戻せません" : null, d.working ? "作業中" : null, d.count > 1 ? `${d.count} ペイン` : null].filter(Boolean).join(" · ");
+    return h_flex().id("ag-ask").h(r.id.startsWith("pn-") ? PANE_ROW : ROW).flex_none().ml(r.id.startsWith("pn-") ? STEP * 3 : STEP * 2 + 10).pl(10).pr(4).gap(8).items_center().rounded(8).bg(`${REMOVE_COLOR}24`)
+      .child(svg("mods/workspace-chrome/x.svg").size(12).flex_none().text_color(REMOVE_COLOR))
+      .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(d.name))
+      .when(Boolean(note), (el) => el.child(div().flex_none().text_size(11).text_color(REMOVE_COLOR).child(note)))
+      .child(h_flex().id("ag-ask-yes").h(20).px(7).gap(5).flex_none().items_center().rounded(6).bg(REMOVE_COLOR).text_size(11).font_semibold().text_color("#1d2026")
+        .cursor_pointer().hover((s) => s.opacity(0.88))
+        .on_click((_e, cx) => { this.asking = null; this.remove(r, cx); cx.notify(); })
+        .child("消す").child(div().opacity(0.6).child("⏎")))
+      .child(div().id("ag-ask-no").px(5).flex_none().text_size(11).text_color(t.dim)
+        .cursor_pointer().hover((s) => s.text_color(t.foreground))
+        .on_click((_e, cx) => { this.asking = null; cx.notify(); })
+        .child("esc"));
   }
 
   // Lists a row for j / k; Enter runs `enter`, d removes `drop` ({ tab } or { pane }, and what the
@@ -904,8 +914,11 @@ export default class Agents extends View {
       .child(div().id("agents-keys").absolute().size(0).track_focus(this.keys).on_key_down((e, cx) => this.key(e, cx)))
       .when(Boolean(root), (el) => el.child(root))
       .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().track_scroll(this.scroll).mode("always").children(rows))
-      .when(removed.length > 0, (el) => el.child(div().id("ag-undo").flex_none().w_full().px(14).py(7).border_t(1).border_color(t.border).truncate().text_size(11.5).text_color(t.dim)
-        .cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => { this.undo(cx); cx.notify(); })
-        .child(`u で戻す: ${removed.at(-1)?.name}${removed.length > 1 ? `（ほか ${removed.length - 1} 件）` : ""}`)));
+      .when(removed.length > 0, (el) => el.child(h_flex().id("ag-undo").flex_none().h(30).mx(8).mb(6).px(10).gap(8).items_center().rounded(8).text_size(11.5).text_color(t.dim)
+        .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { this.undo(cx); cx.notify(); })
+        .child(div().flex_1().min_w(0).truncate().line_through().child(removed.at(-1)?.name ?? ""))
+        .when(removed.length > 1, (el) => el.child(div().flex_none().child(`+${removed.length - 1}`)))
+        .child(div().flex_none().text_color(t.muted).child("戻す"))
+        .child(div().h(18).px(6).flex_none().flex().items_center().rounded(5).bg(t.raised).text_size(11).text_color(t.muted).child("u"))));
   }
 }
