@@ -9,8 +9,8 @@
 // Cmd+H from the leftmost pane puts the keyboard here ("focusable" in mod.json), like Neovim's file
 // tree: j / k pick a row, Enter folds a group or a tab, or goes to a pane. Cmd+L goes back.
 // Showing the sidebar with Cmd+E does too (status-keys' toggleSidebar).
-// d on a tab or a pane asks on the row, then puts it in the trash; u brings the last one back, its
-// programs still running (see remove / undo). tab-groups, which always runs, ends what's been there 30 minutes.
+// d on a tab or a pane asks on the row, and d again puts it in the trash (dd, as in Neovim). u lists the
+// trash, and Enter brings the picked one back, its programs still running (see remove / undo). tab-groups, which always runs, ends what's been there 30 minutes.
 //
 // The groups belong to the tab-groups mod and live in its shared state; nothing is stored here.
 //   Header click      folds the group, the same as its chip in the tab bar; tab-groups' sync does the settling
@@ -236,8 +236,11 @@ export default class Agents extends View {
     this.nav = [];
     this.cursor = null;
     this.cursorAt = 0;
-    // The row d asks about, waiting for Enter or Esc.
+    // The row d asks about, waiting for the second d.
     this.asking = null;
+    // The place picked in the list u opens, newest first; null: closed.
+    this.undoAt = null;
+    this.undoScroll = ScrollHandle.new();
     this.scroll = ScrollHandle.new();
     cx.timer.every(30000, (cx) => cx.notify());
     if (checking()) return;
@@ -254,7 +257,7 @@ export default class Agents extends View {
         else if (c === "fold-tabs") this.foldAll();
         else if (c === "fold-tab") this.foldShown();
         else if (c === "undo") this.undo(cx);
-        // "remove:<row>": d and Enter on that row, without asking (for scripts and checks).
+        // "remove:<row>": dd on that row, without asking (for scripts and checks).
         else if (c.startsWith("remove:")) this.remove(this.nav.find((r) => r.id === c.slice(7)), cx);
         // "swap-first:<tab>": what dropping a tab on the first one does (for scripts and checks).
         else if (c.startsWith("swap-first:")) swapFirst(c.slice("swap-first:".length));
@@ -285,6 +288,7 @@ export default class Agents extends View {
       do await cx.sleep(100); while (this.keys.is_focused());
       this.keyed = false;
       this.asking = null;
+      this.undoAt = null;
       cx.notify();
     });
   }
@@ -300,9 +304,24 @@ export default class Agents extends View {
     const m = e.modifiers;
     if (m.control || m.alt || m.platform) return;
     if (this.asking) {
-      const r = this.asking;
-      if (["enter", "y", "escape", "n"].includes(e.key)) this.asking = null;
-      if (e.key === "enter" || e.key === "y") this.remove(r, cx);
+      // Holding d down repeats it: only a second press counts. Any other key calls it off.
+      if (!e.is_held) {
+        const r = this.asking;
+        this.asking = null;
+        if (e.key === "d") this.remove(r, cx);
+      }
+      cx.stop_propagation();
+      cx.notify();
+      return;
+    }
+    const items = [...trash()].reverse();
+    // The list closes by itself when the last of it ran out.
+    if (!items.length) this.undoAt = null;
+    if (this.undoAt !== null) {
+      this.undoAt = Math.max(0, Math.min(items.length - 1, this.undoAt + (e.key === "j" ? 1 : e.key === "k" ? -1 : 0)));
+      this.undoScroll.scroll_to_item(this.undoAt);
+      if (e.key === "enter") this.undo(cx, items[this.undoAt]);
+      if (["enter", "escape", "u", "q"].includes(e.key)) this.undoAt = null;
       cx.stop_propagation();
       cx.notify();
       return;
@@ -315,13 +334,13 @@ export default class Agents extends View {
     else if (e.key === "enter") this.nav[at].enter();
     // Groups, sub-agents and the master tab have nothing to remove.
     else if (e.key === "d") this.asking = this.nav[at].drop ? this.nav[at] : null;
-    else if (e.key === "u") this.undo(cx);
+    else if (e.key === "u") this.undoAt = trash().length ? 0 : null;
     else return;
     cx.stop_propagation();
     cx.notify();
   }
 
-  // Puts a row's tab or pane in the trash (d, then Enter). A pane alone in its tab takes the tab with it.
+  // Puts a row's tab or pane in the trash (dd). A pane alone in its tab takes the tab with it.
   remove(r, cx) {
     const d = r?.drop;
     if (!d) return;
@@ -367,13 +386,14 @@ export default class Agents extends View {
     });
   }
 
-  // Brings back the last thing removed (u).
-  undo(cx) {
-    const items = trash();
-    const item = items.at(-1);
+  // Brings back something removed (the last one when not told which), and its tab with it if that went too.
+  undo(cx, item = trash().at(-1)) {
     if (!item) return;
     const held = this.keyed;
-    setShared(TRASH_KEY, items.slice(0, -1));
+    const same = (x) => x.at === item.at && x.name === item.name;
+    const tabToo = trash().some((x) => x.kind === "tab" && x.tab === item.tab);
+    setShared(TRASH_KEY, trash().filter((x) => !same(x) && !(x.kind === "tab" && x.tab === item.tab)));
+    if (tabToo && item.kind !== "tab") run("tab.unsettle", { id: item.tab });
     if (item.kind === "tab") {
       run("tab.unsettle", { id: item.tab });
       this.cursor = `tb-${item.tab}`;
@@ -452,11 +472,42 @@ export default class Agents extends View {
       .child(h_flex().id("ag-ask-yes").gap(5).flex_none().items_center().text_size(11.5).font_medium().text_color(REMOVE_COLOR)
         .cursor_pointer().hover((s) => s.opacity(0.8))
         .on_click((_e, cx) => { this.asking = null; this.remove(r, cx); cx.notify(); })
-        .child("Delete").child(this.cap(t, "⏎")))
+        .child("Delete").child(this.cap(t, "d")))
       .child(div().id("ag-ask-no").flex_none().cursor_pointer().hover((s) => s.opacity(0.8))
         .on_click((_e, cx) => { this.asking = null; cx.notify(); })
         .child(this.cap(t, "esc")));
     return h_flex().w_full().flex_none().items_center().gap(0).children(this.rail(t, d.lead, h)).child(box);
+  }
+
+  // The bottom of the tree: what u can bring back. One line, or the list once it's open.
+  undoBar(t, removed, now) {
+    const items = [...removed].reverse();
+    if (this.undoAt === null) {
+      return h_flex().id("ag-undo").flex_none().h(30).mx(8).mb(6).px(10).gap(8).items_center().rounded(8).text_size(11.5).text_color(t.dim)
+        .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { this.undoAt = 0; this.hold(cx); cx.notify(); })
+        .child(div().flex_1().min_w(0).truncate().child(items[0].name))
+        .when(items.length > 1, (el) => el.child(div().flex_none().child(`+${items.length - 1}`)))
+        .child(div().flex_none().font_medium().text_color(t.muted).child("Undo"))
+        .child(this.cap(t, "u"));
+    }
+    const at = Math.min(this.undoAt, items.length - 1);
+    const all = terminals();
+    const pic = (x) => x.kind === "tab" ? svg("mods/agents-groups/tab.svg").size(14).text_color(t.dim)
+      : x.kind === "browser" ? svg("mods/agents-groups/globe.svg").size(14).text_color(BROWSER_COLOR)
+      : icon(all.find((k) => k.address === x.terminal)?.program, 14, t.foreground);
+    return v_flex().id("ag-undo-list").flex_none().mx(8).mb(8).p(4).rounded(10).bg(t.raised).border_1().border_color(t.border)
+      .child(h_flex().h(26).pl(8).pr(4).gap(5).flex_none().items_center().text_size(11).text_color(t.dim)
+        .child(div().flex_1().font_medium().child("Undo"))
+        .child(this.cap(t, "j")).child(this.cap(t, "k")).child(this.cap(t, "⏎")).child(this.cap(t, "esc")))
+      .child(v_flex().id("ag-undo-items").max_h(PANE_ROW * 8).overflow_y_scrollbar().track_scroll(this.undoScroll).children(items.map((x, i) => h_flex().id(`undo-${x.at}-${i}`)
+        .h(PANE_ROW).px(8).gap(8).flex_none().items_center().rounded(6).text_size(12.5).cursor_pointer()
+        .text_color(i === at ? t.foreground : t.muted)
+        .when(i === at, (el) => el.bg(t.selected))
+        .when(i !== at, (el) => el.hover((s) => s.bg(t.hover)))
+        .on_click((_e, cx) => { this.undoAt = null; this.undo(cx, x); cx.notify(); })
+        .child(div().w(14).flex_none().children([pic(x)].filter(Boolean)))
+        .child(div().flex_1().min_w(0).truncate().child(x.name))
+        .child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - x.at))))));
   }
 
   // A key, drawn as a small key cap.
@@ -924,11 +975,6 @@ export default class Agents extends View {
       .child(div().id("agents-keys").absolute().size(0).track_focus(this.keys).on_key_down((e, cx) => this.key(e, cx)))
       .when(Boolean(root), (el) => el.child(root))
       .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().track_scroll(this.scroll).mode("always").children(rows))
-      .when(removed.length > 0, (el) => el.child(h_flex().id("ag-undo").flex_none().h(30).mx(8).mb(6).px(10).gap(8).items_center().rounded(8).text_size(11.5).text_color(t.dim)
-        .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { this.undo(cx); cx.notify(); })
-        .child(div().flex_1().min_w(0).truncate().child(removed.at(-1)?.name ?? ""))
-        .when(removed.length > 1, (el) => el.child(div().flex_none().child(`+${removed.length - 1}`)))
-        .child(div().flex_none().font_medium().text_color(t.muted).child("Undo"))
-        .child(this.cap(t, "u"))));
+      .when(removed.length > 0, (el) => el.child(this.undoBar(t, removed, now)));
   }
 }
