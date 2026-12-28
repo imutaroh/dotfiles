@@ -9,6 +9,8 @@
 // Cmd+H from the leftmost pane puts the keyboard here ("focusable" in mod.json), like Neovim's file
 // tree: j / k pick a row, Enter folds a group or a tab, or goes to a pane. Cmd+L goes back.
 // Showing the sidebar with Cmd+E does too (status-keys' toggleSidebar).
+// d on a tab or a pane asks on the row, then puts it in the trash; u brings the last one back, its
+// programs still running (see remove / undo). tab-groups, which always runs, ends what's been there 30 minutes.
 //
 // The groups belong to the tab-groups mod and live in its shared state; nothing is stored here.
 //   Header click      folds the group, the same as its chip in the tab bar; tab-groups' sync does the settling
@@ -17,7 +19,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, window, layout, nextCommand, checking, exec, home } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, window, layout, nextCommand, checking, exec, home, hc, notify } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -174,6 +176,23 @@ function movePane(p, targetPane, cx) {
   });
 }
 
+// What d put away, oldest first, shared with tab-groups (emptyTrash there):
+//   { kind: "tab", tab, name, at }                    settled, so its splits and pages stay as they are
+//   { kind: "pane", terminal, tab, prev, next, sizes, paneName, name, at }  parked: running, with no pane
+//   { kind: "browser", tab, name, at }                closed; herdr-browser keeps a tab's pages
+const TRASH_KEY = "trash";
+const trash = () => shared(TRASH_KEY) ?? [];
+
+// A terminal's columns and rows, or null.
+async function sizeOf(terminal) {
+  try {
+    const t = JSON.parse((await hc(["get", terminal, "--json"])).stdout);
+    return { w: t.cols, h: t.rows };
+  } catch {
+    return null;
+  }
+}
+
 const isBrowser = (p) => !p.terminal && /browser/i.test(`${p.mod ?? ""} ${p.title ?? ""}`);
 
 // Enter in the tree: goes to a pane. pane.focus tells a mod pane nothing when it's already the focused
@@ -215,6 +234,8 @@ export default class Agents extends View {
     this.nav = [];
     this.cursor = null;
     this.cursorAt = 0;
+    // The row d asks about, waiting for Enter or Esc.
+    this.asking = null;
     this.scroll = ScrollHandle.new();
     cx.timer.every(30000, (cx) => cx.notify());
     if (checking()) return;
@@ -230,6 +251,9 @@ export default class Agents extends View {
         else if (c === "prev") this.step(-1);
         else if (c === "fold-tabs") this.foldAll();
         else if (c === "fold-tab") this.foldShown();
+        else if (c === "undo") this.undo(cx);
+        // "remove:<row>": d and Enter on that row, without asking (for scripts and checks).
+        else if (c.startsWith("remove:")) this.remove(this.nav.find((r) => r.id === c.slice(7)), cx);
         // "swap-first:<tab>": what dropping a tab on the first one does (for scripts and checks).
         else if (c.startsWith("swap-first:")) swapFirst(c.slice("swap-first:".length));
         // "move-pane:<terminal>:<pane>": what dropping a pane on another tab does (for scripts and checks).
@@ -246,6 +270,11 @@ export default class Agents extends View {
     const f = focused();
     const at = [`pn-${f?.pane}`, `tb-${f?.tab}`].map((id) => this.nav.findIndex((r) => r.id === id)).find((i) => i >= 0);
     this.pick(at ?? 0);
+    this.hold(cx);
+  }
+
+  // Takes the keyboard, and lets go of the mark once it's gone elsewhere.
+  hold(cx) {
     this.keys.focus();
     if (this.keyed) return;
     this.keyed = true;
@@ -253,6 +282,7 @@ export default class Agents extends View {
     cx.spawn(async (cx) => {
       do await cx.sleep(100); while (this.keys.is_focused());
       this.keyed = false;
+      this.asking = null;
       cx.notify();
     });
   }
@@ -267,20 +297,159 @@ export default class Agents extends View {
   key(e, cx) {
     const m = e.modifiers;
     if (m.control || m.alt || m.platform) return;
+    if (this.asking) {
+      const r = this.asking;
+      if (["enter", "y", "escape", "n"].includes(e.key)) this.asking = null;
+      if (e.key === "enter" || e.key === "y") this.remove(r, cx);
+      cx.stop_propagation();
+      cx.notify();
+      return;
+    }
     const at = this.nav.findIndex((r) => r.id === this.cursor);
     // The picked row is gone (its tab closed): the key only picks the one now in its place.
-    if (at < 0 && ["j", "k", "enter"].includes(e.key)) this.pick(this.cursorAt);
+    if (at < 0 && ["j", "k", "enter", "d"].includes(e.key)) this.pick(this.cursorAt);
     else if (e.key === "j") this.pick(at + 1);
     else if (e.key === "k") this.pick(at - 1);
     else if (e.key === "enter") this.nav[at].enter();
+    // Groups, sub-agents and the master tab have nothing to remove.
+    else if (e.key === "d") this.asking = this.nav[at].drop ? this.nav[at] : null;
+    else if (e.key === "u") this.undo(cx);
     else return;
     cx.stop_propagation();
     cx.notify();
   }
 
-  // Lists a row for j / k; Enter runs `enter`. Called in the order the rows are drawn.
-  row(t, id, enter, el) {
-    this.nav.push({ id, enter });
+  // Puts a row's tab or pane in the trash (d, then Enter). A pane alone in its tab takes the tab with it.
+  remove(r, cx) {
+    const d = r?.drop;
+    if (!d) return;
+    const held = this.keyed;
+    // On to the row after it, or before it at the end.
+    const gone = new Set([r.id, ...(d.tab ? [`tb-${d.tab}`, ...panes().filter((p) => p.tab === d.tab).map((p) => `pn-${p.pane}`)] : [])]);
+    const from = this.nav.findIndex((x) => gone.has(x.id));
+    this.cursor = (this.nav.slice(from).find((x) => !gone.has(x.id) && !x.id.startsWith("sub-")) ?? this.nav[from - 1])?.id ?? null;
+    const put = (item) => setShared(TRASH_KEY, [...trash(), { ...item, name: d.name, at: Date.now() }]);
+    cx.spawn(async (cx) => {
+      const waitFor = this.waiter(cx);
+      if (d.tab) {
+        const shown = () => spaces().some((s) => s.tabs.some((x) => x.id === d.tab && x.active));
+        if (shown()) {
+          // Leave it first: a tab in the trash that's on screen counts as brought back.
+          const i = this.treeTabs.indexOf(d.tab);
+          run("tab.select", { id: this.treeTabs[i + 1] ?? this.treeTabs[i - 1] });
+          await waitFor(() => !shown());
+        }
+        put({ kind: "tab", tab: d.tab });
+        run("tab.settle", { id: d.tab });
+      } else {
+        const p = d.pane;
+        const mates = panes().filter((x) => x.tab === p.tab);
+        const i = mates.findIndex((x) => x.pane === p.pane);
+        const gonePane = () => !panes().some((x) => x.pane === p.pane);
+        if (p.terminal) {
+          // The neighbors' sizes before, to tell a split right from a split down when it comes back.
+          const near = [mates[i - 1], mates[i + 1]];
+          const sizes = await Promise.all(near.map((x) => (x?.terminal ? sizeOf(x.terminal) : null)));
+          run("terminal.park", { terminal: p.terminal });
+          if (await waitFor(gonePane)) put({ kind: "pane", terminal: p.terminal, tab: p.tab, prev: near[0]?.pane ?? null, next: near[1]?.pane ?? null, sizes, paneName: p.name ?? null });
+          else notify({ title: "ペインを消せませんでした", body: d.name, level: "warning" });
+        } else {
+          run("pane.close", { pane: p.pane });
+          if (await waitFor(gonePane) && isBrowser(p)) put({ kind: "browser", tab: p.tab });
+        }
+      }
+      // What went may have had the focus, and Herdr hands it to a pane.
+      await cx.sleep(150);
+      if (held) this.hold(cx);
+      cx.notify();
+    });
+  }
+
+  // Brings back the last thing removed (u).
+  undo(cx) {
+    const items = trash();
+    const item = items.at(-1);
+    if (!item) return;
+    const held = this.keyed;
+    setShared(TRASH_KEY, items.slice(0, -1));
+    if (item.kind === "tab") {
+      run("tab.unsettle", { id: item.tab });
+      this.cursor = `tb-${item.tab}`;
+      return;
+    }
+    cx.spawn(async (cx) => {
+      const waitFor = this.waiter(cx);
+      const inTab = (id) => id && panes().find((x) => x.pane === id && x.tab === item.tab);
+      if (item.kind === "browser") {
+        // herdr-browser puts the pane back in the tab on screen, with the pages it had.
+        run("tab.select", { id: item.tab });
+        if (!(await waitFor(() => focused()?.tab === item.tab))) return;
+        if (!panes().some((x) => x.tab === item.tab && isBrowser(x))) exec(`${home()}/.local/bin/herdr-browser`, ["toggle"], { timeout: 5000 }).catch(() => null);
+        return;
+      }
+      const term = item.terminal;
+      const paneOf = () => panes().find((x) => x.terminal === term);
+      const near = [inTab(item.prev), inTab(item.next)];
+      let beside = near[0] ?? near[1] ?? panes().find((x) => x.tab === item.tab);
+      let place = "tab";
+      if (beside) {
+        run("pane.focus", { pane: beside.pane });
+        if (await waitFor(() => focused()?.pane === beside.pane)) {
+          place = "right";
+          // Shown, the tab's terminals take their sizes: the neighbor that grew took the pane's room.
+          await cx.sleep(400);
+          for (const [i, x] of near.entries()) {
+            const was = item.sizes[i];
+            const now = x?.terminal && was ? await sizeOf(x.terminal) : null;
+            if (!now || (now.w <= was.w + 1 && now.h <= was.h + 1)) continue;
+            place = now.h > was.h + 1 && now.w <= was.w + 1 ? "down" : "right";
+            if (x.pane !== beside.pane) {
+              run("pane.focus", { pane: x.pane });
+              if (await waitFor(() => focused()?.pane === x.pane)) beside = x;
+            }
+            break;
+          }
+        }
+      }
+      run("terminal.keep", { terminal: term, place });
+      if (!(await waitFor(() => Boolean(paneOf())))) {
+        run("terminal.keep", { terminal: term, place: "tab" });
+        if (!(await waitFor(() => Boolean(paneOf())))) return notify({ title: "ペインを戻せませんでした", body: item.name, level: "warning" });
+      }
+      const back = paneOf().pane;
+      if (place !== "tab" && beside.pane === item.next) run("pane.swap", { pane: back, target: beside.pane });
+      if (item.paneName) run("pane.rename", { pane: back, name: item.paneName });
+      this.cursor = `pn-${back}`;
+      await cx.sleep(150);
+      if (held) this.hold(cx);
+      cx.notify();
+    });
+  }
+
+  // run() only queues a command: waits up to 3 s for what it did to show.
+  waiter(cx) {
+    return async (ok) => {
+      for (let i = 0; i < 60 && !ok(); i++) await cx.sleep(50);
+      return ok();
+    };
+  }
+
+  // The question d asks, in place of the row.
+  ask(t, r) {
+    const d = r.drop;
+    const line = (text, color) => div().w_full().truncate().text_size(11.5).text_color(color).child(text);
+    const lasting = d.pane && !d.pane.terminal && !isBrowser(d.pane) ? "これは元に戻せません" : "30 分以内なら u で戻せます";
+    return v_flex().id("ag-ask").flex_none().ml(STEP).px(10).py(7).gap(3).rounded(8).bg(`${t.blocked}26`).border_1().border_color(t.blocked)
+      .child(div().w_full().truncate().text_size(12.5).font_semibold().text_color(t.foreground).child(`${d.tab ? "タブ" : "ペイン"}「${d.name}」を消す？`))
+      .child(line([d.count > 1 ? `ペイン ${d.count} 個` : null, d.working ? "エージェントが作業中" : null, lasting].filter(Boolean).join(" · "), t.muted))
+      .child(line("Enter 消す · Esc やめる", t.dim));
+  }
+
+  // Lists a row for j / k; Enter runs `enter`, d removes `drop` ({ tab } or { pane }, and what the
+  // question says of it). Called in the order the rows are drawn.
+  row(t, id, enter, el, drop = null) {
+    this.nav.push({ id, enter, drop });
+    if (this.asking?.id === id) return this.ask(t, this.asking);
     return el.when(this.keyed && this.cursor === id, (el) => el.bg(t.selected).border_1().border_color(t.accent));
   }
 
@@ -406,7 +575,8 @@ export default class Agents extends View {
     this.track(list, now);
     this.nav = [];
     const tg = shared(GROUPS_KEY) ?? { groups: [], tabs: {} };
-    const tabs = spaces().flatMap(s => s.tabs);
+    const removed = trash();
+    const tabs = spaces().flatMap(s => s.tabs).filter((x) => !removed.some((r) => r.tab === x.id && r.kind === "tab"));
     const allPanes = panes();
     const panesOf = (tabId) => allPanes.filter((p) => p.tab === tabId);
     const agentOf = new Map(list.map((a) => [a.pane, a]));
@@ -470,6 +640,9 @@ export default class Agents extends View {
     const lines = (lead, h = ROW) => h_flex().gap(0).flex_none().children(this.rail(t, lead, h));
     const base = (path) => (path ?? "").split("/").filter(Boolean).pop() ?? "";
 
+    const tabName = (tab) => clean(tab?.name) || `Tab ${tabs.indexOf(tab) + 1}`;
+    const dropTab = (tab) => ({ tab: tab.id, name: tabName(tab), count: panesOf(tab.id).length, working: list.some((a) => a.tab === tab.id && a.status === "working") });
+
     // A pane's row: an agent's session, or the program in it (Neovim, zsh · folder), or a mod's name.
     const paneRows = (p, lead) => {
       order.push(p.pane);
@@ -521,7 +694,8 @@ export default class Agents extends View {
         .when(Boolean(machine), (el) => el.child(div().text_size(10).text_color(t.dim).child(machine)))
         .when(subs.length > 0, (el) => el.child(fold(a, subs)))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
-        .when(Boolean(a), (el) => el.child(this.status(t, a))));
+        .when(Boolean(a), (el) => el.child(this.status(t, a))),
+        panesOf(p.tab).length > 1 ? { pane: p, name, working: a?.status === "working" } : dropTab(tabs.find((x) => x.id === p.tab)));
       if (!a || this.folded.has(a.address)) return [row];
       const under = lead.map((l) => (l === "├" || l === "│" ? "│" : ""));
       return [row, ...subs.map((s) => this.subRow(t, s, shown, under))];
@@ -585,13 +759,13 @@ export default class Agents extends View {
         .child(lines(lead))
         .child(keyHint(tab))
         .child(svg("mods/agents-groups/tab.svg").size(14).flex_none().text_color(tab.active ? t.accent : t.dim))
-        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(tab.active || soloOn ? t.foreground : t.muted).child(clean(tab.name) || `Tab ${tabs.indexOf(tab) + 1}`))        .children((extra.browsers ?? []).map((b) => div().id(`gl-${b.pane}`).flex_none().p(2).rounded(4).hover((s) => s.bg(t.hover))
+        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(tab.active || soloOn ? t.foreground : t.muted).child(tabName(tab)))        .children((extra.browsers ?? []).map((b) => div().id(`gl-${b.pane}`).flex_none().p(2).rounded(4).hover((s) => s.bg(t.hover))
           .when(b.pane === focusedPane, (el) => el.bg(t.selected))
           .on_click((_e, cx) => { cx.stop_propagation(); run("pane.focus", { pane: b.pane }); })
           .child(svg("mods/agents-groups/globe.svg").size(13).text_color(BROWSER_COLOR))))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
         .when(Boolean(solo), (el) => el.child(this.status(t, solo.a)))        .child(div().flex_none().p(2).text_color(t.dim)
-          .child(svg(`mods/workspace-chrome/chevron-${this.tabFold.has(tab.id) ? "right" : "down"}.svg`).size(11))));
+          .child(svg(`mods/workspace-chrome/chevron-${this.tabFold.has(tab.id) ? "right" : "down"}.svg`).size(11))), dropTab(tab));
     };
 
     // The first tab in the bar is the orchestrator (master): the root of the tree.
@@ -709,7 +883,10 @@ export default class Agents extends View {
     });
     // Cmd+] / [ go through every pane: the master tab's first, then every tab of every
     // group in the tree's order, folded groups too, terminals, agents and mods alike.
-    this.navPanes = [rootTab, ...groups.flatMap((g) => g.tabs)].filter(Boolean).flatMap((tab) => panesOf(tab.id).map((p) => p.pane));
+    const treeTabs = [rootTab, ...groups.flatMap((g) => g.tabs)].filter(Boolean);
+    this.navPanes = treeTabs.flatMap((tab) => panesOf(tab.id).map((p) => p.pane));
+    // The tabs on show, in the tree's order, for where to go when the one on screen is removed.
+    this.treeTabs = [rootTab, ...groups.flatMap(shownOf)].filter(Boolean).map((x) => x.id);
     const byPane = new Map(list.map((a) => [a.pane, a.address]));
     const agentOrder = order.map((p) => byPane.get(p)).filter(Boolean);
     setAgentOrder([...agentOrder, ...list.map((a) => a.address).filter((x) => !agentOrder.includes(x))]);
@@ -726,6 +903,9 @@ export default class Agents extends View {
       // The keys land on an element of its own: on the tree itself, a click on any row would take the keyboard from the terminal.
       .child(div().id("agents-keys").absolute().size(0).track_focus(this.keys).on_key_down((e, cx) => this.key(e, cx)))
       .when(Boolean(root), (el) => el.child(root))
-      .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().track_scroll(this.scroll).mode("always").children(rows));
+      .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().track_scroll(this.scroll).mode("always").children(rows))
+      .when(removed.length > 0, (el) => el.child(div().id("ag-undo").flex_none().w_full().px(14).py(7).border_t(1).border_color(t.border).truncate().text_size(11.5).text_color(t.dim)
+        .cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => { this.undo(cx); cx.notify(); })
+        .child(`u で戻す: ${removed.at(-1)?.name}${removed.length > 1 ? `（ほか ${removed.length - 1} 件）` : ""}`)));
   }
 }

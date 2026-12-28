@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { spaces, panes, run, openOverlay, closeOverlay, theme, window, shared, setShared, layout, settings, props, keys, machines } from "herdr";
+import { spaces, panes, terminals, run, openOverlay, closeOverlay, theme, window, shared, setShared, layout, settings, props, keys, machines } from "herdr";
 
 // Tab groups for Herdr, like the ones in Chrome. Runs as a layout's tab bar.
 //
@@ -43,6 +43,9 @@ const PANEL_BUTTONS = [];
 // New tabs (Cmd+T, the + menu, a Claude started from another tab) go to the end of this group.
 const NEW_TAB_GROUP = "work";
 const TAB_WIDTH = 180;
+// Tabs and panes removed in the sidebar (agents-groups' d), still running so u can bring them back. This long after, they end.
+const TRASH_KEY = "trash";
+const TRASH_MS = 30 * 60000;
 const PICKER = { kind: "popup", at: "top", offset: 40, width: 340 };
 const EDITOR = { kind: "popup", width: 250 };
 
@@ -75,13 +78,36 @@ function applyOrder(space, ids) {
 
 // Makes the real tabs (settle and order) match the state. Safe to call any number of times.
 function sync(s) {
+  const removed = new Set((shared(TRASH_KEY) ?? []).filter((x) => x.kind === "tab").map((x) => x.tab));
   for (const space of spaces()) {
     for (const tab of space.tabs) {
-      const hide = hidden(tab, groupOf(s, tab.id));
+      const hide = removed.has(tab.id) ? !tab.active : hidden(tab, groupOf(s, tab.id));
       if (hide !== tab.settled) run(hide ? "tab.settle" : "tab.unsettle", { id: tab.id });
     }
     applyOrder(space, inOrder(space.tabs, s).map((t) => t.id));
   }
+}
+
+// Ends what's been in the trash for TRASH_MS. What's on screen again (picked in the picker, say) is
+// out of the trash; the first seconds don't count, while the sidebar is still leaving it.
+function emptyTrash() {
+  const items = shared(TRASH_KEY) ?? [];
+  if (!items.length || !machines().every((m) => m.layout === "ready")) return;
+  const kept = items.filter((x) => {
+    const age = Date.now() - x.at;
+    const old = age >= TRASH_MS;
+    if (x.kind === "tab") {
+      const tab = allTabs().find((t) => t.id === x.tab);
+      if (!tab || (tab.active && age > 3000)) return false;
+      if (old) run("tab.close", { id: x.tab, confirmed: true });
+    } else if (x.kind === "pane") {
+      const live = terminals().some((t) => t.address === x.terminal && t.state === "live");
+      if (!live || panes().some((p) => p.terminal === x.terminal)) return false;
+      if (old) run("terminal.kill", { terminal: x.terminal });
+    }
+    return !old;
+  });
+  if (kept.length !== items.length) setShared(TRASH_KEY, kept);
 }
 
 function save(next) {
@@ -271,6 +297,7 @@ class Bar {
     this.known = new Set(allTabs().map((t) => t.id));
     cx.timer.every(1000, () => {
       const s = prune(state());
+      emptyTrash();
       this.followClose(s);
       if (this.adoptNew(s)) return;
       sync(s);
