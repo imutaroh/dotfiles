@@ -36,5 +36,5 @@ while IFS= read -r b; do
 done <<<"$branches"
 [ -n "$msg" ] || exit 0
 
-jq -n --arg m "${msg}PR を作る手順（/ship など）の途中なら、その手順に任せてこのスキルは使わない。" \
+jq -n --arg m "${msg}Draft PR のアーティファクトはバックグラウンドのサブエージェントに任せ、完了を待たずに本人の作業に戻る。PR を作る手順（/ship など）の途中なら、その手順に任せてこのスキルは使わない。" \
   '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $m}}'
