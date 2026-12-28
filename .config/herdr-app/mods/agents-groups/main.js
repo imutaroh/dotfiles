@@ -354,7 +354,7 @@ export default class Agents extends View {
           const sizes = await Promise.all(near.map((x) => (x?.terminal ? sizeOf(x.terminal) : null)));
           run("terminal.park", { terminal: p.terminal });
           if (await waitFor(gonePane)) put({ kind: "pane", terminal: p.terminal, tab: p.tab, prev: near[0]?.pane ?? null, next: near[1]?.pane ?? null, sizes, paneName: p.name ?? null });
-          else notify({ title: "ペインを消せませんでした", body: d.name, level: "warning" });
+          else notify({ title: "Couldn't delete the pane", body: d.name, level: "warning" });
         } else {
           run("pane.close", { pane: p.pane });
           if (await waitFor(gonePane) && isBrowser(p)) put({ kind: "browser", tab: p.tab });
@@ -416,7 +416,7 @@ export default class Agents extends View {
       run("terminal.keep", { terminal: term, place });
       if (!(await waitFor(() => Boolean(paneOf())))) {
         run("terminal.keep", { terminal: term, place: "tab" });
-        if (!(await waitFor(() => Boolean(paneOf())))) return notify({ title: "ペインを戻せませんでした", body: item.name, level: "warning" });
+        if (!(await waitFor(() => Boolean(paneOf())))) return notify({ title: "Couldn't restore the pane", body: item.name, level: "warning" });
       }
       const back = paneOf().pane;
       if (place !== "tab" && beside.pane === item.next) run("pane.swap", { pane: back, target: beside.pane });
@@ -439,24 +439,33 @@ export default class Agents extends View {
   // The question d asks, in place of the row and as tall: what goes, a word on it only when it matters, and the keys.
   ask(t, r) {
     const d = r.drop;
+    const pane = r.id.startsWith("pn-");
     const lost = d.pane && !d.pane.terminal && !isBrowser(d.pane);
-    const note = [lost ? "戻せません" : null, d.working ? "作業中" : null, d.count > 1 ? `${d.count} ペイン` : null].filter(Boolean).join(" · ");
-    return h_flex().id("ag-ask").h(r.id.startsWith("pn-") ? PANE_ROW : ROW).flex_none().ml(r.id.startsWith("pn-") ? STEP * 3 : STEP * 2 + 10).pl(10).pr(4).gap(8).items_center().rounded(8).bg(`${REMOVE_COLOR}24`)
-      .child(svg("mods/workspace-chrome/x.svg").size(12).flex_none().text_color(REMOVE_COLOR))
+    const note = [lost ? "can't undo" : null, d.working ? "running" : null, d.count > 1 ? `${d.count} panes` : null].filter(Boolean).join(" · ");
+    const h = pane ? PANE_ROW : ROW;
+    // The tree's lines, the icon and the name stay where the row had them.
+    const box = h_flex().id("ag-ask").h(h).flex_1().min_w(0).ml(pane ? 0 : 10).pl(pane ? 7 : 12).pr(6).gap(8).items_center().rounded(8)
+      .bg(t.raised).border_1().border_color(`${REMOVE_COLOR}66`)
+      .child(div().flex_none().w(pane ? 16 : 14).children([d.pic()].filter(Boolean)))
       .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(d.name))
-      .when(Boolean(note), (el) => el.child(div().flex_none().text_size(11).text_color(REMOVE_COLOR).child(note)))
-      .child(h_flex().id("ag-ask-yes").h(20).px(7).gap(5).flex_none().items_center().rounded(6).bg(REMOVE_COLOR).text_size(11).font_semibold().text_color("#1d2026")
-        .cursor_pointer().hover((s) => s.opacity(0.88))
+      .when(Boolean(note), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(note)))
+      .child(h_flex().id("ag-ask-yes").gap(5).flex_none().items_center().text_size(11.5).font_medium().text_color(REMOVE_COLOR)
+        .cursor_pointer().hover((s) => s.opacity(0.8))
         .on_click((_e, cx) => { this.asking = null; this.remove(r, cx); cx.notify(); })
-        .child("消す").child(div().opacity(0.6).child("⏎")))
-      .child(div().id("ag-ask-no").px(5).flex_none().text_size(11).text_color(t.dim)
-        .cursor_pointer().hover((s) => s.text_color(t.foreground))
+        .child("Delete").child(this.cap(t, "⏎")))
+      .child(div().id("ag-ask-no").flex_none().cursor_pointer().hover((s) => s.opacity(0.8))
         .on_click((_e, cx) => { this.asking = null; cx.notify(); })
-        .child("esc"));
+        .child(this.cap(t, "esc")));
+    return h_flex().w_full().flex_none().items_center().gap(0).children(this.rail(t, d.lead, h)).child(box);
+  }
+
+  // A key, drawn as a small key cap.
+  cap(t, key) {
+    return div().h(17).min_w(17).px(4).flex_none().flex().items_center().justify_center().rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(key);
   }
 
   // Lists a row for j / k; Enter runs `enter`, d removes `drop` ({ tab } or { pane }, and what the
-  // question says of it). Called in the order the rows are drawn.
+  // question shows of it). Called in the order the rows are drawn.
   row(t, id, enter, el, drop = null) {
     this.nav.push({ id, enter, drop });
     if (this.asking?.id === id) return this.ask(t, this.asking);
@@ -651,7 +660,7 @@ export default class Agents extends View {
     const base = (path) => (path ?? "").split("/").filter(Boolean).pop() ?? "";
 
     const tabName = (tab) => clean(tab?.name) || `Tab ${tabs.indexOf(tab) + 1}`;
-    const dropTab = (tab) => ({ tab: tab.id, name: tabName(tab), count: panesOf(tab.id).length, working: list.some((a) => a.tab === tab.id && a.status === "working") });
+    const dropTab = (tab, lead) => ({ lead, pic: () => svg("mods/agents-groups/tab.svg").size(14).text_color(t.dim), tab: tab.id, name: tabName(tab), count: panesOf(tab.id).length, working: list.some((a) => a.tab === tab.id && a.status === "working") });
 
     // A pane's row: an agent's session, or the program in it (Neovim, zsh · folder), or a mod's name.
     const paneRows = (p, lead) => {
@@ -659,7 +668,8 @@ export default class Agents extends View {
       const a = agentOf.get(p.pane);
       const subs = a ? this.tree(all, a.address) : [];
       const browser = isBrowser(p);
-      const pic = browser ? svg("mods/agents-groups/globe.svg").size(16).flex_none().text_color(BROWSER_COLOR) : icon(p.program, 16, t.foreground);
+      const picture = () => (browser ? svg("mods/agents-groups/globe.svg").size(16).flex_none().text_color(BROWSER_COLOR) : icon(p.program, 16, t.foreground));
+      const pic = picture();
       const on = p.pane === focusedPane;
       const name = a
         ? detail.get(a.address) ?? a.program?.name ?? label(a)
@@ -705,7 +715,7 @@ export default class Agents extends View {
         .when(subs.length > 0, (el) => el.child(fold(a, subs)))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
         .when(Boolean(a), (el) => el.child(this.status(t, a))),
-        panesOf(p.tab).length > 1 ? { pane: p, name, working: a?.status === "working" } : dropTab(tabs.find((x) => x.id === p.tab)));
+        { ...(panesOf(p.tab).length > 1 ? { pane: p, name, working: a?.status === "working" } : dropTab(tabs.find((x) => x.id === p.tab))), lead, pic: picture });
       if (!a || this.folded.has(a.address)) return [row];
       const under = lead.map((l) => (l === "├" || l === "│" ? "│" : ""));
       return [row, ...subs.map((s) => this.subRow(t, s, shown, under))];
@@ -775,7 +785,7 @@ export default class Agents extends View {
           .child(svg("mods/agents-groups/globe.svg").size(13).text_color(BROWSER_COLOR))))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
         .when(Boolean(solo), (el) => el.child(this.status(t, solo.a)))        .child(div().flex_none().p(2).text_color(t.dim)
-          .child(svg(`mods/workspace-chrome/chevron-${this.tabFold.has(tab.id) ? "right" : "down"}.svg`).size(11))), dropTab(tab));
+          .child(svg(`mods/workspace-chrome/chevron-${this.tabFold.has(tab.id) ? "right" : "down"}.svg`).size(11))), dropTab(tab, lead));
     };
 
     // The first tab in the bar is the orchestrator (master): the root of the tree.
@@ -916,9 +926,9 @@ export default class Agents extends View {
       .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().track_scroll(this.scroll).mode("always").children(rows))
       .when(removed.length > 0, (el) => el.child(h_flex().id("ag-undo").flex_none().h(30).mx(8).mb(6).px(10).gap(8).items_center().rounded(8).text_size(11.5).text_color(t.dim)
         .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { this.undo(cx); cx.notify(); })
-        .child(div().flex_1().min_w(0).truncate().line_through().child(removed.at(-1)?.name ?? ""))
+        .child(div().flex_1().min_w(0).truncate().child(removed.at(-1)?.name ?? ""))
         .when(removed.length > 1, (el) => el.child(div().flex_none().child(`+${removed.length - 1}`)))
-        .child(div().flex_none().text_color(t.muted).child("戻す"))
-        .child(div().h(18).px(6).flex_none().flex().items_center().rounded(5).bg(t.raised).text_size(11).text_color(t.muted).child("u"))));
+        .child(div().flex_none().font_medium().text_color(t.muted).child("Undo"))
+        .child(this.cap(t, "u"))));
   }
 }
