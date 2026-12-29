@@ -55,4 +55,5 @@ cask "obsidian"
 # cask "positron"  # ダウンロードURLが壊れているため一時的にコメントアウト
 cask "raycast"
 cask "slack"
+cask "tailscale-app"          # 自分の Mac どうしを SSH でつなぐ VPN
 brew "whisper.cpp"
