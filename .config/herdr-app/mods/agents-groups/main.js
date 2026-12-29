@@ -1,6 +1,7 @@
 // The sidebar as a tree: the first tab in the bar (the orchestrator, master) at the root with
 // a crown (its own panes aren't listed; drag another tab onto it, or it onto another tab, and the two swap), then the tab groups, each group's tabs, each tab's panes
 // (an agent's session, or the program in it: Neovim, zsh · folder), and sub-agents under agents.
+// Only the space on screen is listed; Cmd+Alt+1 / 2 (space.select) changes it, and the tree with it.
 //
 // Changed from the `agents` mod shipped with Herdr (https://github.com/herdrdev/herdr-app, Apache-2.0):
 // the list is a tree of tab groups, tabs and panes (the sort menu, the Priority view and pins are
@@ -151,6 +152,9 @@ function swapFirst(tabId) {
   if (mine) tabs[first] = mine;
   setShared(GROUPS_KEY, { ...tg, tabs });
 }
+
+// The tabs of the space on screen.
+const shownTabsOfSpace = () => spaces().find((s) => s.active)?.tabs ?? [];
 
 // Moves a terminal pane into another tab, beside targetPane: its pane is taken away (the program
 // keeps running) and a new one is made for it there. run() only queues a command, so each step
@@ -538,10 +542,10 @@ export default class Agents extends View {
     if (tab) this.toggleTab(tab.id);
   }
 
-  // Folds every tab to one row; if they all already are, unfolds them all.
+  // Folds every tab of the space on screen to one row; if they all already are, unfolds them all.
   foldAll() {
-    const ids = spaces().flatMap((s) => s.tabs).map((x) => x.id);
-    if (ids.every((id) => this.tabFold.has(id))) this.tabFold.clear();
+    const ids = shownTabsOfSpace().map((x) => x.id);
+    if (ids.every((id) => this.tabFold.has(id))) ids.forEach((id) => this.tabFold.delete(id));
     else ids.forEach((id) => this.tabFold.add(id));
     this.saveTabFold();
   }
@@ -636,17 +640,19 @@ export default class Agents extends View {
   render(cx) {
     const t = theme();
     const collapsed = narrow();
-    let list = agents();
-    this.listed = new Map(list.map((a) => [a.address, a.status]));
+    const every = agents();
+    this.listed = new Map(every.map((a) => [a.address, a.status]));
     const all = terminals();
     const shown = focused()?.agent;
     const focusedPane = focused()?.pane;
     const now = Date.now();
-    this.track(list, now);
+    this.track(every, now);
     this.nav = [];
     const tg = shared(GROUPS_KEY) ?? { groups: [], tabs: {} };
     const removed = trash();
-    const tabs = spaces().flatMap(s => s.tabs).filter((x) => !removed.some((r) => r.tab === x.id && r.kind === "tab"));
+    const spaceTabs = shownTabsOfSpace();
+    const tabs = spaceTabs.filter((x) => !removed.some((r) => r.tab === x.id && r.kind === "tab"));
+    const list = every.filter((a) => spaceTabs.some((x) => x.id === a.tab));
     const allPanes = panes();
     const panesOf = (tabId) => allPanes.filter((p) => p.tab === tabId);
     const agentOf = new Map(list.map((a) => [a.pane, a]));
@@ -662,7 +668,7 @@ export default class Agents extends View {
     }
 
     if (collapsed) {
-      setAgentOrder(list.map((a) => a.address));
+      setAgentOrder([...list, ...every.filter((a) => !list.includes(a))].map((a) => a.address));
       const rows = list.map((a, i) => h_flex()
         .id(`ag-${a.address}`)
         .h(26)
@@ -960,7 +966,7 @@ export default class Agents extends View {
     this.treeTabs = [rootTab, ...groups.flatMap(shownOf)].filter(Boolean).map((x) => x.id);
     const byPane = new Map(list.map((a) => [a.pane, a.address]));
     const agentOrder = order.map((p) => byPane.get(p)).filter(Boolean);
-    setAgentOrder([...agentOrder, ...list.map((a) => a.address).filter((x) => !agentOrder.includes(x))]);
+    setAgentOrder([...agentOrder, ...every.map((a) => a.address).filter((x) => !agentOrder.includes(x))]);
 
     return v_flex()
       .id("agents-tree")
