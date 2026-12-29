@@ -157,6 +157,8 @@ link "$DOTFILES_DIR/.config/herdr-app/mods/overview/digest.sh" ~/.config/herdr-a
 link "$DOTFILES_DIR/.config/herdr-app/mods/agents-groups/crown.svg" ~/.config/herdr-app/mods/agents-groups/crown.svg
 link "$DOTFILES_DIR/.config/herdr-app/mods/agents-groups/globe.svg" ~/.config/herdr-app/mods/agents-groups/globe.svg
 link "$DOTFILES_DIR/.config/herdr-app/mods/agents-groups/tab.svg" ~/.config/herdr-app/mods/agents-groups/tab.svg
+link "$DOTFILES_DIR/.config/herdr-app/mods/agents-groups/laptop.svg" ~/.config/herdr-app/mods/agents-groups/laptop.svg
+link "$DOTFILES_DIR/.config/herdr-app/mods/agents-groups/house.svg" ~/.config/herdr-app/mods/agents-groups/house.svg
 # better-alerts（エージェントの done / blocked を macOS の通知で出す）は fork imutaroh/herdr-mods の mod。
 # 実体は fork の checkout（mine ブランチ）なので、あるときだけ mod フォルダごとリンクする。
 # 通知を Herdr のアイコンで出す小さなアプリ（bin/HerdrAlerts.app）は追跡していないので、無ければその場でビルドする

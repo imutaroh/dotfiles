@@ -1,7 +1,8 @@
 // The sidebar as a tree: the first tab in the bar (the orchestrator, master) at the root with
 // a crown (its own panes aren't listed; drag another tab onto it, or it onto another tab, and the two swap), then the tab groups, each group's tabs, each tab's panes
 // (an agent's session, or the program in it: Neovim, zsh · folder), and sub-agents under agents.
-// Only the space on screen is listed; Cmd+Alt+1 / 2 (space.select) changes it, and the tree with it.
+// Only the space on screen is listed; the icons at the top (a laptop: this computer, a house: another
+// machine) or Cmd+Alt+1 / 2 (space.select) change it, and the tree with it.
 //
 // Changed from the `agents` mod shipped with Herdr (https://github.com/herdrdev/herdr-app, Apache-2.0):
 // the list is a tree of tab groups, tabs and panes (the sort menu, the Priority view and pins are
@@ -637,6 +638,31 @@ export default class Agents extends View {
     run("pane.focus", { pane: to });
   }
 
+  // A button per space, to show it: beside each other, or stacked in the rail. Nothing with only one space.
+  spaceBar(t, rail) {
+    const all = spaces();
+    if (all.length < 2) return null;
+    const here = all.filter((s) => !s.machine).length;
+    const button = (s) => h_flex()
+      .id(`sp-${s.id}`)
+      .h(30)
+      .when(!rail, (el) => el.flex_1().min_w(0))
+      .px(6)
+      .gap(7)
+      .items_center()
+      .justify_center()
+      .rounded(8)
+      .cursor_pointer()
+      .text_size(12.5)
+      .text_color(s.active ? t.foreground : t.dim)
+      .when(s.active, (el) => el.bg(t.selected).font_semibold())
+      .when(!s.active, (el) => el.hover((h) => h.bg(t.hover).text_color(t.foreground)))
+      .on_click(() => run("space.select", { id: s.id }))
+      .child(svg(`mods/agents-groups/${s.machine ? "house" : "laptop"}.svg`).size(16).flex_none().text_color(s.active ? t.accent : t.dim))
+      .when(!rail, (el) => el.child(div().min_w(0).truncate().child(!s.machine && here === 1 ? "このMac" : s.name)));
+    return (rail ? v_flex() : h_flex()).id("ag-spaces").flex_none().gap(4).p(6).border_b(1).border_color(t.border).children(all.map(button));
+  }
+
   render(cx) {
     const t = theme();
     const collapsed = narrow();
@@ -681,6 +707,7 @@ export default class Agents extends View {
         .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(t.muted).child(String(i + 1)))
         .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a))));
       return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
+        .children([this.spaceBar(t, true)].filter(Boolean))
         .child(v_flex().id("ag-list").flex_1().min_h(0).overflow_y_scrollbar().mode("always").children(rows))
         .child(h_flex().h(28).items_center().justify_center()
           .child(div().id("collapse").text_size(13).text_color(t.dim).hover((s) => s.text_color(t.foreground)).on_click(toggleSidebar).child("»")));
@@ -979,6 +1006,7 @@ export default class Agents extends View {
       .text_size(13.5)
       // The keys land on an element of its own: on the tree itself, a click on any row would take the keyboard from the terminal.
       .child(div().id("agents-keys").absolute().size(0).track_focus(this.keys).on_key_down((e, cx) => this.key(e, cx)))
+      .children([this.spaceBar(t, false)].filter(Boolean))
       .when(Boolean(root), (el) => el.child(root))
       .child(v_flex().id("ag-list").flex_1().min_h(0).pl(8).pr(4).pt(6).pb(12).overflow_y_scrollbar().track_scroll(this.scroll).mode("always").children(rows))
       .when(removed.length > 0, (el) => el.child(this.undoBar(t, removed, now)));
