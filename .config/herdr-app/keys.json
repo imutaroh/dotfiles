@@ -47,6 +47,8 @@
     "cmd-7": "tab.select:7",
     "cmd-8": "tab.select:8",
     "cmd-9": "tab.select:9",
+    "cmd-alt-1": "space.select:1",
+    "cmd-alt-2": "space.select:2",
     "cmd-j": "pane.go:down",
     "cmd-k": "pane.go:up",
     "cmd-l": "pane.go:right",
