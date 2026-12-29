@@ -642,7 +642,6 @@ export default class Agents extends View {
   spaceBar(t, rail) {
     const all = spaces();
     if (all.length < 2) return null;
-    const here = all.filter((s) => !s.machine).length;
     const button = (s) => h_flex()
       .id(`sp-${s.id}`)
       .h(30)
@@ -659,7 +658,7 @@ export default class Agents extends View {
       .when(!s.active, (el) => el.hover((h) => h.bg(t.hover).text_color(t.foreground)))
       .on_click(() => run("space.select", { id: s.id }))
       .child(svg(`mods/agents-groups/${s.machine ? "house" : "laptop"}.svg`).size(16).flex_none().text_color(s.active ? t.accent : t.dim))
-      .when(!rail, (el) => el.child(div().min_w(0).truncate().child(!s.machine && here === 1 ? "このMac" : s.name)));
+      .when(!rail, (el) => el.child(div().min_w(0).truncate().child(s.name)));
     return (rail ? v_flex() : h_flex()).id("ag-spaces").flex_none().gap(4).p(6).border_b(1).border_color(t.border).children(all.map(button));
   }
 
