@@ -9,7 +9,7 @@ usage:
                      [--ltr] [--title 書名]
 OCR の結果は ~/.cache/pdf-to-epub/<書名>/ に 1 ページずつ残すので、途中で止めても続きから再開できる。
 """
-import argparse, datetime, glob, html, io, json, os, re, subprocess, sys, uuid, zipfile
+import argparse, datetime, glob, html, io, json, os, re, subprocess, sys, unicodedata, uuid, zipfile
 from PIL import Image
 
 END = tuple('。」』）)！？!?…')
@@ -173,6 +173,7 @@ h1,h2{font-family:sans-serif;margin:0 0 0 2em;} h1{font-size:1.5em} h2{font-size
 figure{margin:0 1em;text-align:center;page-break-before:always;page-break-after:always;break-before:page;break-after:page;}
 figure img{width:auto;height:auto;max-width:95vw;max-height:85vh;}
 figcaption{font-size:.85em;} hr{border:none;margin:0 1em;}
+p.mh{font-family:sans-serif;font-weight:bold;text-indent:0;margin:0 0 0 1em;}
 '''
 CSS_H = '''body{font-family:sans-serif;line-height:1.7;}
 p{text-indent:1em;margin:0 0 .4em 0;}
@@ -180,6 +181,7 @@ h1,h2{margin:1.2em 0 .6em 0;} h1{font-size:1.5em} h2{font-size:1.25em}
 figure{margin:1em 0;text-align:center;} img{max-width:100%;}
 figure.page{page-break-before:always;page-break-after:always;} figure.page img{max-height:95vh;}
 figcaption{font-size:.85em;} hr{border:none;margin:1em 0;}
+p.mh{font-weight:bold;text-indent:0;margin:1em 0 .4em 0;}
 '''
 
 def nav_tree(nav):
@@ -246,6 +248,7 @@ def write_epub(out, title, files, images, nav, vertical, fixed=False, rtl=False,
     os.replace(tmp, out)
 
 TOC_WORDS = ('目次', 'もくじ', 'CONTENTS', 'Contents')
+CHAP_ONLY = re.compile(r'^(序章|終章|第[0-9０-９一二三四五六七八九十百]+[部章話])$')
 
 def toc_like(bs):
     """キャッシュしたブロックだけで目次ページを見分ける（見出しばかりで本文がほとんど無いページ）"""
@@ -254,24 +257,65 @@ def toc_like(bs):
     ps = [len(b['text']) for b in bs if b['type'] == 'p']
     avg = sum(ps) / max(1, len(ps))
     # 「目次」の見出しがあっても、本文の長い段落があるページ（エッセイごとの小さな目次欄など）は捨てない
-    if any(b['text'].replace(' ', '') in TOC_WORDS for b in hs) and avg < 40: return True
+    # 「目次」の見出しか、「〈書名〉目次」で終わる短い行があれば目次（本文の長い段落があるページは除く）
+    marks = [b for b in bs if b['type'] in ('p', 'h') and len(b['text']) <= 40]
+    if any(b['text'].replace(' ', '') in TOC_WORDS or b['text'].rstrip().endswith('目次') for b in marks) and avg < 40: return True
     return len(hs) >= 4 and body < 120
 
-def fix_heading(b):
-    """見出しの取り違え（図の題・本文のかけら）を段落に戻し、部・章・節の 3 段に分ける"""
-    t = b['text']
-    if len(t) > 30 or re.match(r'^[のをにがはへとでもやか」』）)、。]', t) or '(註' in t or '（註' in t:
-        return {'type': 'p', 'text': t, 'cont_ok': False}
+def nz(s):
+    """目次と本文の見出しを突き合わせるための正規化（空白・中黒・括弧・記号を落とす）"""
+    s = unicodedata.normalize('NFKC', s)
+    s = re.sub(r'[\s・·･「」『』“”"\'()（）【】〈〉<>●○■□◆◇▲△★☆|｜:：!！?？、。,.…‥]', '', s)
+    return re.sub(r'[ー−‐\-–—―─]+', 'ー', s)
+
+def unspace_no(t):
+    return re.sub(r'^((?:序章|終章|第[0-9０-９一二三四五六七八九十百]+[部章話]))　(の)', r'\1\2', t)
+
+def heading_level(t, has_chapters):
     m2 = HEAD_RE.match(t)
-    lv = 3
-    if m2: lv = 1 if m2.group(1).endswith('部') else 2
-    return dict(b, level=lv)
+    if m2 and not m2.group(2).startswith('の'): return 1 if m2.group(1).endswith('部') else 2
+    return 3 if has_chapters else 2
+
+def looks_like_fragment(t):
+    """見出しにしてはいけないもの: 長い文・助詞で始まる本文のかけら・註・年や番号だけ・引用文献・URL"""
+    s = t.strip()
+    return (len(s) > 30 or bool(re.match(r'^[のをにがはへとでもやか」』）)、。]', s)) or '(註' in s or '（註' in s
+            or s.endswith(('。', '、', '，')) or bool(re.search(r'Ibid|Quoted|https?://|www\.', s))
+            or bool(re.fullmatch(r'[\s\[\]0-9０-９〇一二三四五六七八九十百千年月日~〜～\-－ー.,、()（）]+', s))
+            or 'Kindle' in s)
+
+class TocIndex:
+    """本の目次ページの行を、正しい見出しの一覧として持つ"""
+    def __init__(self, toc_blocks):
+        self.entries = []
+        for b in toc_blocks:
+            if b['type'] not in ('p', 'h'): continue
+            e = nz(re.sub(r'[\s.・…‥]*[0-9０-９]+$', '', b['text']))
+            if len(e) >= 2 and e not in [nz(w) for w in TOC_WORDS]:
+                self.entries.append(e)
+        self.used = set()
+    def __len__(self): return len(self.entries)
+    def match(self, text):
+        """本文のブロックが目次のどれかに当たれば、見出しにする文字（振り仮名のかけらを落とした形）を返す"""
+        if len(text) > 45 or text.rstrip().endswith(('。', '、')): return None
+        for k in range(0, min(14, len(text) // 2) + 1):
+            if k and not re.match(r'^[ぁ-ゖ]+$', text[:k]): break  # 先頭の振り仮名のかけらだけを落として試す
+            c = nz(text[k:])
+            if len(c) < 2: break
+            for i, e in enumerate(self.entries):
+                if c == e or (len(c) >= 4 and e.startswith(c) and len(c) >= 0.5 * len(e)) \
+                        or (len(c) >= 6 and c in e) or (len(e) >= 4 and c.startswith(e) and len(e) >= 0.6 * len(c)):
+                    if c == e and i in self.used: continue
+                    if c == e: self.used.add(i)
+                    return text[k:]
+        return None
 
 def build_text(title, pages, out, force_ltr):
     """pages: [(blocks, meta)] を順に流し込む"""
     vcount = sum(m['v'] for _, m in pages); hcount = sum(m['h'] for _, m in pages)
     vertical = vcount > hcount and not force_ltr
-    blocks, skipped = [], 0
+    # 1 周目: 目次ページ・表紙を見分け、目次の行を集める
+    kind, toc_blocks = [], []
     first_toc = next((i for i, (bs, m) in enumerate(pages) if m['toc'] or toc_like(bs)), None)
     in_toc = False
     for i, (bs, m) in enumerate(pages):
@@ -279,17 +323,45 @@ def build_text(title, pages, out, force_ltr):
         avg = sum(ps) / max(1, len(ps))
         nh = sum(1 for b in bs if b['type'] == 'h')
         if m['toc'] or toc_like(bs):
-            in_toc = True; skipped += 1; continue
-        # 目次の続きのページ（見出しと短い行ばかり）も飛ばす。本文らしいページが来たら終わり
+            in_toc = True; kind.append('toc'); toc_blocks += bs; continue
+        # 目次の続きのページ（見出しと短い行ばかり）も目次。本文らしいページが来たら終わり
         if in_toc and avg < 35 and (nh >= 2 or len(ps) >= 8):
-            skipped += 1; continue
+            kind.append('toc'); toc_blocks += bs; continue
         in_toc = False
         # 目次より前の、文字がほとんど無いページ（表紙・扉・奥付の案内）は捨てる
         if first_toc is not None and i < first_toc and sum(ps) < 120 and not any(b['type'] == 'img' for b in bs):
-            skipped += 1; continue
-        bs = [fix_heading(b) if b['type'] == 'h' else dict(b) for b in bs]
-        for b in bs:
-            if b['type'] == 'p': b['text'] = norm_text(b['text'], vertical)
+            kind.append('front'); continue
+        kind.append('body')
+    toc = TocIndex(toc_blocks)
+    use_toc = len(toc) >= 8  # 目次の行が少なすぎる本は、YomiToku の見出し判定だけに頼る
+    has_chapters = any(HEAD_RE.match(b['text']) for b in toc_blocks if b['type'] in ('p', 'h'))
+    # 2 周目: 本文を流し込み、見出しを決める
+    blocks = []
+    for (bs, m), kd in zip(pages, kind):
+        if kd != 'body': continue
+        bs = [dict(b) for b in bs]
+        out_bs, k = [], 0
+        while k < len(bs):
+            b = bs[k]
+            if b['type'] in ('p', 'h'):
+                t = unspace_no(b['text'])
+                # 「第1章」だけのブロックと、次の題のブロックをつなぐ
+                if CHAP_ONLY.match(nz(t)) and k + 1 < len(bs) and bs[k + 1]['type'] in ('p', 'h') and len(bs[k + 1]['text']) <= 40:
+                    t = t + '　' + bs[k + 1]['text']; k += 1
+                hit = toc.match(t) if use_toc else None
+                if hit is not None:
+                    m2 = HEAD_RE.match(hit)
+                    if m2 and not m2.group(2).startswith('の'): hit = (m2.group(1) + '　' + m2.group(2)).strip('　')
+                    out_bs.append({'type': 'h', 'text': hit, 'level': heading_level(hit, has_chapters)})
+                elif b['type'] == 'h' and not looks_like_fragment(t):
+                    # 目次に無い見出しも、OCR の見出し判定を信じて節として残す（目次の読み取りが不完全な本があるため）
+                    out_bs.append({'type': 'h', 'text': t, 'level': heading_level(t, has_chapters or not use_toc)})
+                else:
+                    out_bs.append({'type': 'p', 'text': norm_text(t, vertical), 'cont_ok': b.get('cont_ok', False) and k == 0})
+            else:
+                out_bs.append(b)
+            k += 1
+        bs = out_bs
         if bs and blocks and bs[0]['type'] == 'p' and bs[0]['cont_ok'] and blocks[-1]['type'] == 'p' and not blocks[-1]['text'].endswith(END):
             blocks[-1]['text'] += bs[0]['text']; bs = bs[1:]
         blocks += bs
@@ -306,6 +378,7 @@ def build_text(title, pages, out, force_ltr):
             if b['type'] == 'h':
                 hid = f'h{len(nav)}'; nav.append((f'c{ci:04d}.xhtml#{hid}', b['text'], b['level']))
                 body.append(f'<h{b["level"]} id="{hid}">{esc(b["text"])}</h{b["level"]}>')
+            elif b['type'] == 'mh': body.append(f'<p class="mh">{esc(b["text"])}</p>')
             elif b['type'] == 'hr': body.append('<hr/>')
             elif b['type'] == 'p': body.append(f'<p>{esc(b["text"])}</p>')
             else:
@@ -315,7 +388,10 @@ def build_text(title, pages, out, force_ltr):
                 body.append(f'<figure{cls}><img src="{name}" alt="図"/>{cap}</figure>')
         files.append((f'c{ci:04d}.xhtml', xhtml(title, '\n'.join(body))))
     write_epub(out, title, files, images, nav, vertical)
-    return {'mode': 'text', 'vertical': vertical, 'chapters': len(chapters), 'headings': len(nav), 'images': len(images), 'skipped_toc_pages': skipped}
+    hn = [nz(n[1]) for n in nav]
+    cov = sum(1 for e in toc.entries if any(e == h or (len(h) >= 4 and (h in e or e in h)) for h in hn))
+    return {'mode': 'text', 'vertical': vertical, 'chapters': len(chapters), 'headings': len(nav),
+            'toc_entries': len(toc), 'toc_coverage': round(cov / max(1, len(toc)), 2), 'toc_used': use_toc, 'images': len(images), 'skipped_pages': kind.count('toc') + kind.count('front')}
 
 def title_bar(im):
     """Kindle のウィンドウのタイトルバー（上端の灰色の帯）の高さ。無ければ 0"""
