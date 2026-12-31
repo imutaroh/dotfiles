@@ -239,6 +239,9 @@ fi
 # skillsはディレクトリ全体をシンボリックリンク
 link "$DOTFILES_DIR/.claude/skills" ~/.claude/skills
 
+# workflows（Workflow ツールの保存済みスクリプト。/<名前> で呼ぶ）もディレクトリ全体をリンク
+link "$DOTFILES_DIR/.claude/workflows" ~/.claude/workflows
+
 # agents はファイル単位でリンク（dotfiles 管理外のサブエージェントを消さない）
 mkdir -p ~/.claude/agents
 for agent in refuter Explore dbt-reviewer log-reader master; do

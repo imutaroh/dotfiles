@@ -181,6 +181,24 @@ figure.page{page-break-before:always;page-break-after:always;} figure.page img{m
 figcaption{font-size:.85em;} hr{border:none;margin:1em 0;}
 '''
 
+def nav_tree(nav):
+    """[(href, text, level)] を入れ子の <li><ol> にする（各 li の下の ol は 1 つだけ）"""
+    out, stack = [], []
+    for item in nav:
+        h, t = item[0], item[1]; lv = item[2] if len(item) > 2 else 1
+        while stack and stack[-1] > lv and not (len(stack) >= 2 and stack[-2] < lv):
+            stack.pop(); out.append('</li>' + ('</ol>' if stack else ''))
+        if stack and stack[-1] >= lv:
+            out.append('</li>'); stack[-1] = lv
+        elif stack:
+            out.append('<ol>'); stack.append(lv)
+        else:
+            stack.append(lv)
+        out.append(f'<li><a href="{h}">{esc(t)}</a>')
+    while stack:
+        stack.pop(); out.append('</li>' + ('</ol>' if stack else ''))
+    return ''.join(out)
+
 def write_epub(out, title, files, images, nav, vertical, fixed=False, rtl=False, size=None):
     uid = 'urn:uuid:' + str(uuid.uuid5(uuid.NAMESPACE_URL, title))
     now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -213,7 +231,7 @@ def write_epub(out, title, files, images, nav, vertical, fixed=False, rtl=False,
 <manifest>{"".join(man)}</manifest>
 <spine{ppd}>{"".join(spine)}</spine>
 </package>'''
-    lis = ''.join(f'<li><a href="{h}">{esc(t)}</a></li>' for h, t in nav) or f'<li><a href="{files[0][0]}">本文</a></li>'
+    lis = nav_tree(nav) or f'<li><a href="{files[0][0]}">本文</a></li>'
     css = 'html,body{margin:0;padding:0}img{display:block;width:100%;height:100%}' if fixed else (CSS_V if vertical else CSS_H)
     tmp = out + '.part'
     with zipfile.ZipFile(tmp, 'w') as z:
@@ -226,14 +244,33 @@ def write_epub(out, title, files, images, nav, vertical, fixed=False, rtl=False,
         for name, path in images: z.write(path, 'OEBPS/' + name, compress_type=zipfile.ZIP_STORED)
     os.replace(tmp, out)
 
+TOC_WORDS = ('目次', 'もくじ', 'CONTENTS', 'Contents')
+
+def toc_like(bs):
+    """キャッシュしたブロックだけで目次ページを見分ける（見出しばかりで本文がほとんど無いページ）"""
+    hs = [b for b in bs if b['type'] == 'h']
+    body = sum(len(b['text']) for b in bs if b['type'] == 'p')
+    if any(b['text'].replace(' ', '') in TOC_WORDS for b in hs): return True
+    return len(hs) >= 4 and body < 120
+
+def fix_heading(b):
+    """見出しの取り違え（図の題・本文のかけら）を段落に戻し、部・章・節の 3 段に分ける"""
+    t = b['text']
+    if len(t) > 30 or re.match(r'^[のをにがはへとでもやか」』）)、。]', t) or '(註' in t or '（註' in t:
+        return {'type': 'p', 'text': t, 'cont_ok': False}
+    m2 = HEAD_RE.match(t)
+    lv = 3
+    if m2: lv = 1 if m2.group(1).endswith('部') else 2
+    return dict(b, level=lv)
+
 def build_text(title, pages, out, force_ltr):
     """pages: [(blocks, meta)] を順に流し込む"""
     vcount = sum(m['v'] for _, m in pages); hcount = sum(m['h'] for _, m in pages)
     vertical = vcount > hcount and not force_ltr
     blocks, skipped = [], 0
     for bs, m in pages:
-        if m['toc']: skipped += 1; continue
-        bs = [dict(b) for b in bs]
+        if m['toc'] or toc_like(bs): skipped += 1; continue
+        bs = [fix_heading(b) if b['type'] == 'h' else dict(b) for b in bs]
         for b in bs:
             if b['type'] == 'p': b['text'] = norm_text(b['text'], vertical)
         if bs and blocks and bs[0]['type'] == 'p' and bs[0]['cont_ok'] and blocks[-1]['type'] == 'p' and not blocks[-1]['text'].endswith(END):
@@ -250,7 +287,7 @@ def build_text(title, pages, out, force_ltr):
         body = []
         for b in ch:
             if b['type'] == 'h':
-                hid = f'h{len(nav)}'; nav.append((f'c{ci:04d}.xhtml#{hid}', b['text']))
+                hid = f'h{len(nav)}'; nav.append((f'c{ci:04d}.xhtml#{hid}', b['text'], b['level']))
                 body.append(f'<h{b["level"]} id="{hid}">{esc(b["text"])}</h{b["level"]}>')
             elif b['type'] == 'hr': body.append('<hr/>')
             elif b['type'] == 'p': body.append(f'<p>{esc(b["text"])}</p>')

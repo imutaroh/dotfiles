@@ -29,6 +29,7 @@ Claude Code のユーザーレベル設定。`setup.sh` が項目ごとに `~/.c
 │   ├── dbt-reviewer.md
 │   └── log-reader.md
 ├── skills/                 # カスタムスキル
+├── workflows/              # Workflow ツールの保存済みスクリプト（/<名前> で呼ぶ。pdf-to-epub-batch など）
 └── mods/                   # 自作プラグイン（image-view-bytes は常用、ほかは試作）
 ```
 
