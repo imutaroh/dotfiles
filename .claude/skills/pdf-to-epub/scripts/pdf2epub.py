@@ -149,7 +149,8 @@ class OCR:
         import torch
         dev = 'mps' if torch.backends.mps.is_available() else 'cpu'
         log(f'YomiToku を読み込み中（{dev}）')
-        self.a = DocumentAnalyzer(configs={}, device=dev, visualize=False)
+        # ignore_ruby: 振り仮名（本文の横の小さい文字）を本文に混ぜない
+        self.a = DocumentAnalyzer(configs={}, device=dev, visualize=False, ignore_ruby=True)
     def __call__(self, png):
         import cv2
         r, _, _ = self.a(cv2.imread(png))
@@ -268,8 +269,21 @@ def build_text(title, pages, out, force_ltr):
     vcount = sum(m['v'] for _, m in pages); hcount = sum(m['h'] for _, m in pages)
     vertical = vcount > hcount and not force_ltr
     blocks, skipped = [], 0
-    for bs, m in pages:
-        if m['toc'] or toc_like(bs): skipped += 1; continue
+    first_toc = next((i for i, (bs, m) in enumerate(pages) if m['toc'] or toc_like(bs)), None)
+    in_toc = False
+    for i, (bs, m) in enumerate(pages):
+        ps = [len(b['text']) for b in bs if b['type'] == 'p']
+        avg = sum(ps) / max(1, len(ps))
+        nh = sum(1 for b in bs if b['type'] == 'h')
+        if m['toc'] or toc_like(bs):
+            in_toc = True; skipped += 1; continue
+        # 目次の続きのページ（見出しと短い行ばかり）も飛ばす。本文らしいページが来たら終わり
+        if in_toc and avg < 35 and (nh >= 2 or len(ps) >= 8):
+            skipped += 1; continue
+        in_toc = False
+        # 目次より前の、文字がほとんど無いページ（表紙・扉・奥付の案内）は捨てる
+        if first_toc is not None and i < first_toc and sum(ps) < 120 and not any(b['type'] == 'img' for b in bs):
+            skipped += 1; continue
         bs = [fix_heading(b) if b['type'] == 'h' else dict(b) for b in bs]
         for b in bs:
             if b['type'] == 'p': b['text'] = norm_text(b['text'], vertical)
