@@ -251,7 +251,10 @@ def toc_like(bs):
     """キャッシュしたブロックだけで目次ページを見分ける（見出しばかりで本文がほとんど無いページ）"""
     hs = [b for b in bs if b['type'] == 'h']
     body = sum(len(b['text']) for b in bs if b['type'] == 'p')
-    if any(b['text'].replace(' ', '') in TOC_WORDS for b in hs): return True
+    ps = [len(b['text']) for b in bs if b['type'] == 'p']
+    avg = sum(ps) / max(1, len(ps))
+    # 「目次」の見出しがあっても、本文の長い段落があるページ（エッセイごとの小さな目次欄など）は捨てない
+    if any(b['text'].replace(' ', '') in TOC_WORDS for b in hs) and avg < 40: return True
     return len(hs) >= 4 and body < 120
 
 def fix_heading(b):
